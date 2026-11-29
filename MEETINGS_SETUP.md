@@ -78,3 +78,5 @@ Backend tests: extended `backend/src/test/java/com/pharmasafe/education/Educatio
 Browser/SQL checks: added `scripts/qa/verify-meetings.cjs` and `scripts/verify-meeting-schema.mjs`; integrated them through `scripts/qa/verify-education-workflow.cjs` and `scripts/verify-workspace-migration.mjs`. Updated `README.md` and this setup guide. The existing CI workflow automatically runs the extended checks.
 
 Shared validation is extended through `frontend/src/config/inputValidation.ts`, its tests, both synchronized `inputRules.json` / `validation/input-rules.json` resources, and backend `InputRules.java` / `InputValidationAdvice.java`. The meeting context has its own title, text, time, audience and provider rules; existing clinical validation is unchanged.
+
+`backend/src/test/java/com/pharmasafe/controller/AuthControllerTest.java` now uses its own in-memory database: its user cleanup must not delete users referenced by case fixtures left by other test classes. This preserves real foreign-key checks instead of weakening them to satisfy test order.

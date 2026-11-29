@@ -642,6 +642,7 @@ export function EducationWorkspace() {
             href="#/meetings"
             onClick={(e) => {
               if (!leave()) e.preventDefault();
+              else {dirtyRef.current=false;setDirty(false);}
             }}
           >
             Meetings & invitations

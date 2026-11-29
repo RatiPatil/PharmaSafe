@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:auth_controller;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;INIT=CREATE SEQUENCE IF NOT EXISTS case_number_seq START WITH 1001")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthControllerTest {
