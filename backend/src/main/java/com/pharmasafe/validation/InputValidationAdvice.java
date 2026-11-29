@@ -7,7 +7,7 @@ import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageConverter;
 import java.lang.reflect.Type;
 /** Validates every JSON write body before a controller can change persistent data. */
-@ControllerAdvice(basePackages="com.pharmasafe.controller")
+@ControllerAdvice(basePackages={"com.pharmasafe.controller","com.pharmasafe.meetings"})
 public class InputValidationAdvice extends RequestBodyAdviceAdapter {
  private final ObjectMapper mapper;private final InputRules rules;
  public InputValidationAdvice(ObjectMapper mapper,InputRules rules){this.mapper=mapper;this.rules=rules;}

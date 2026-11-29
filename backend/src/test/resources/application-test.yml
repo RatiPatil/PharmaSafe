@@ -14,3 +14,7 @@ spring:
 
 server:
   port: 0
+
+meetings:
+  scheduler:
+    enabled: false

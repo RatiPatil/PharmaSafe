@@ -231,7 +231,10 @@ export function EducationWorkspace() {
   }, []);
   useEffect(() => {
     document.body.classList.add("workspace-open");
-    if (!window.location.hash.startsWith("#/education"))
+    if (
+      !window.location.hash.startsWith("#/education") &&
+      !window.location.hash.startsWith("#/meetings")
+    )
       window.history.replaceState(null, "", "#/education");
     prior.current = window.location.hash;
     const hash = () => {
@@ -244,6 +247,7 @@ export function EducationWorkspace() {
       }
       if (
         !window.location.hash.startsWith("#/education") &&
+        !window.location.hash.startsWith("#/meetings") &&
         user?.role !== "ROLE_ADMIN"
       )
         window.history.replaceState(null, "", "#/education");
@@ -633,6 +637,15 @@ export function EducationWorkspace() {
               {globalReports ? "All seven domains" : "Reports across domains"}
             </button>
           )}
+          <a
+            className="ws-secondary"
+            href="#/meetings"
+            onClick={(e) => {
+              if (!leave()) e.preventDefault();
+            }}
+          >
+            Meetings & invitations
+          </a>
           <div className="edu-selection-profile">
             <strong>
               {overview?.fullName || user?.fullName || user?.username}

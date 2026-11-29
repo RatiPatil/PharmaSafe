@@ -457,3 +457,5 @@ for (const role of [
     },
   );
 }
+
+it("allows education accounts to navigate to the meeting workspace",async()=>{m.user.role='ROLE_COLLEGE_ADMIN';render(<EducationWorkspace/>);await screen.findByRole('link',{name:'Meetings & invitations'});window.location.hash='/meetings';fireEvent(window,new Event('hashchange'));await waitFor(()=>expect(window.location.hash).toBe('#/meetings'));});

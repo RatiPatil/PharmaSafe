@@ -36,8 +36,10 @@ class EducationWorkflowTest {
   @Autowired UserRepository users;
   @Autowired PasswordEncoder encoder;
   @Autowired EducationDomains domains;
+  @Autowired com.pharmasafe.meetings.MeetingService meetingService;
   @MockBean AccessRateLimiter limiter;
   @MockBean AccessMailService mail;
+  @MockBean com.pharmasafe.meetings.MeetingVideo meetingVideo;
   static final String PW = "SyntheticCollegePassword123!";
   String admin = "edu.root";
   long college, otherCollege;
@@ -77,6 +79,11 @@ class EducationWorkflowTest {
     jdbc.execute("SET REFERENTIAL_INTEGRITY FALSE");
     for (String table :
         List.of(
+            "meeting_notifications",
+            "meeting_events",
+            "meeting_attendance",
+            "meeting_participants",
+            "meetings",
             "edu_management_changes",
             "edu_preferences",
             "edu_submission_documents",
@@ -1361,5 +1368,230 @@ class EducationWorkflowTest {
         .andExpect(status().isOk());
     assertTrue(users.findByUsername("session.student").orElseThrow().getAuthVersion() > before);
     read("session.student", "/api/education/overview", 403);
+  }
+
+  Map<String, Object> meetingInput(
+      String audience, Set<Long> participants, boolean all, long hours) {
+    var data = new LinkedHashMap<String, Object>();
+    data.put("title", "Synthetic private meeting");
+    data.put("description", "Review educational workflow evidence");
+    data.put("agenda", "Review assignments and discuss feedback");
+    data.put("instructions", "Bring your work notes");
+    data.put("startsAt", Instant.now().plusSeconds(hours * 3600).toString());
+    data.put("endsAt", Instant.now().plusSeconds(hours * 3600 + 1800).toString());
+    data.put("timeZone", "Asia/Kolkata");
+    data.put("meetingType", "SCHEDULED");
+    data.put("provider", "JAAS");
+    data.put("participantIds", participants);
+    data.put("selectAll", all);
+    data.put("audience", audience);
+    data.put("hostApproval", true);
+    data.put("requestId", UUID.randomUUID().toString());
+    return data;
+  }
+
+  @Test
+  void collegeMeetingsPersistForTenInvitedStudentsAndRejectOtherColleges() throws Exception {
+    Set<Long> ids = new LinkedHashSet<>();
+    for (int i = 0; i < 10; i++) {
+      String username = "meeting.student." + i;
+      register(username, college, Set.of());
+      approve("college.alpha", username, "ROLE_CASE_PROCESSOR");
+      ids.add(users.findByUsername(username).orElseThrow().getId());
+    }
+    register("meeting.foreign", otherCollege, Set.of());
+    approve("college.beta", "meeting.foreign", "ROLE_CASE_PROCESSOR");
+    var input = meetingInput("STUDENTS", ids, false, 24);
+    input.put("collegeId", college);
+    input.put("domain", "ROLE_CASE_PROCESSOR");
+    var m = send("college.alpha", "/api/meetings", input, 201);
+    long id = m.path("id").asLong();
+    assertEquals(10, m.path("participantCount").asInt());
+    assertEquals(id, send("college.alpha", "/api/meetings", input, 201).path("id").asLong());
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM meetings", Integer.class));
+    assertEquals(
+        1, read("college.alpha", "/api/meetings?category=MY", 200).path("totalElements").asInt());
+    for (int i = 0; i < 10; i++) {
+      assertEquals(
+          id,
+          read("meeting.student." + i, "/api/meetings?category=UPCOMING", 200)
+              .path("content")
+              .get(0)
+              .path("id")
+              .asLong());
+      assertEquals(1, read("meeting.student." + i, "/api/meetings/notifications", 200).size());
+    }
+    read("college.beta", "/api/meetings/" + id, 403);
+    read("meeting.foreign", "/api/meetings/" + id, 403);
+    read("meeting.student.0", "/api/meetings/" + id + "/attendance", 403);
+    send("meeting.student.0", "/api/meetings", input, 403);
+    var invalid =
+        meetingInput(
+            "STUDENTS",
+            Set.of(users.findByUsername("meeting.foreign").orElseThrow().getId()),
+            false,
+            30);
+    send("college.alpha", "/api/meetings", invalid, 403);
+    var wrongCollege = meetingInput("STUDENTS", ids, false, 30);
+    wrongCollege.put("collegeId", otherCollege);
+    send("college.alpha", "/api/meetings", wrongCollege, 403);
+    send("college.alpha", "/api/meetings", meetingInput("STUDENTS", ids, false, 24), 409);
+    var change = new LinkedHashMap<String, Object>(input);
+    change.put("rowVersion", m.path("rowVersion").asLong());
+    change.put("startsAt", Instant.now().plusSeconds(48 * 3600).toString());
+    change.put("endsAt", Instant.now().plusSeconds(48 * 3600 + 1800).toString());
+    var updated =
+        parse(
+            mvc.perform(
+                    put("/api/meetings/" + id)
+                        .with(as("college.alpha"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(body(change)))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertEquals(id, updated.path("id").asLong());
+    assertEquals(2, read("meeting.student.0", "/api/meetings/notifications", 200).size());
+    send(
+        "college.alpha",
+        "/api/meetings/" + id + "/cancel",
+        Map.of(
+            "rowVersion",
+            updated.path("rowVersion").asLong(),
+            "reason",
+            "Rescheduling exercise cancelled"),
+        200);
+    assertEquals(
+        "CANCELLED", read("meeting.student.0", "/api/meetings/" + id, 200).path("status").asText());
+    assertEquals(
+        1,
+        read("college.alpha", "/api/meetings?category=CANCELLED", 200)
+            .path("totalElements")
+            .asInt());
+    jdbc.update(
+        "UPDATE edu_student_domains SET status='REJECTED' WHERE student_id IN (SELECT s.id FROM"
+            + " edu_students s JOIN users u ON u.id=s.user_id WHERE u.username='meeting.student.0')"
+            + " AND domain='ROLE_CASE_PROCESSOR'");
+    read("meeting.student.0", "/api/meetings/" + id, 403);
+    assertEquals(0, read("meeting.student.0", "/api/meetings", 200).path("totalElements").asInt());
+  }
+
+  @Test
+  void domainAndSuperAdminMeetingsSupportCombinedAudiencesAndPrivateAdmission() throws Exception {
+    for (int i = 0; i < 3; i++)
+      createAdmin("meeting.college." + i, "COLLEGE_ADMIN", college, "ROLE_CASE_PROCESSOR");
+    var dm =
+        send(
+            "domain.processor",
+            "/api/meetings",
+            meetingInput("COLLEGE_ADMINS", Set.of(), true, 25),
+            201);
+    assertEquals(5, dm.path("participantCount").asInt());
+    assertEquals(1, read("college.alpha", "/api/meetings", 200).path("totalElements").asInt());
+    var rootInput = meetingInput("COMBINED", Set.of(), true, 0);
+    rootInput.put("meetingType", "INSTANT");
+    var m = send(admin, "/api/meetings", rootInput, 201);
+    long id = m.path("id").asLong();
+    assertEquals(6, m.path("participantCount").asInt());
+    assertEquals(2, read(admin, "/api/meetings", 200).path("totalElements").asInt());
+    send(
+        "college.alpha",
+        "/api/meetings/" + dm.path("id").asLong() + "/cancel",
+        Map.of("rowVersion", 0, "reason", "Unauthorized cancellation"),
+        403);
+    send(
+        admin,
+        "/api/meetings/" + id + "/start",
+        Map.of("rowVersion", m.path("rowVersion").asLong(), "reason", "Start private call"),
+        503);
+    org.mockito.Mockito.when(meetingVideo.ready()).thenReturn(true);
+    org.mockito.Mockito.when(
+            meetingVideo.ticket(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyBoolean()))
+        .thenReturn(Map.of("jwt", "synthetic-integration-contract-token", "domain", "8x8.vc"));
+    m =
+        send(
+            admin,
+            "/api/meetings/" + id + "/start",
+            Map.of("rowVersion", m.path("rowVersion").asLong(), "reason", "Start private call"),
+            200);
+    assertTrue(
+        send("college.alpha", "/api/meetings/" + id + "/join", Map.of(), 200)
+            .path("waiting")
+            .asBoolean());
+    long uid = users.findByUsername("college.alpha").orElseThrow().getId();
+    send(admin, "/api/meetings/" + id + "/admit/" + uid, Map.of(), 200);
+    assertFalse(
+        send("college.alpha", "/api/meetings/" + id + "/join", Map.of(), 200)
+            .path("waiting")
+            .asBoolean());
+    var session =
+        send("college.alpha", "/api/meetings/" + id + "/presence", Map.of("action", "joined"), 200)
+            .path("sessionId")
+            .asText();
+    send(
+        "college.beta",
+        "/api/meetings/" + id + "/presence",
+        Map.of("action", "left", "sessionId", session),
+        403);
+    send(
+        "college.alpha",
+        "/api/meetings/" + id + "/presence",
+        Map.of("action", "heartbeat", "sessionId", session),
+        200);
+    send(
+        "college.alpha",
+        "/api/meetings/" + id + "/presence",
+        Map.of("action", "left", "sessionId", session),
+        200);
+    var records = read(admin, "/api/meetings/" + id + "/attendance", 200);
+    assertTrue(records.toString().contains("ATTENDED"));
+    assertTrue(records.toString().contains("AUTHENTICATED_CLIENT"));
+    send(
+        admin,
+        "/api/meetings/" + id + "/end",
+        Map.of("rowVersion", m.path("rowVersion").asLong(), "reason", "Review completed"),
+        200);
+    assertEquals(
+        "COMPLETED", read("college.alpha", "/api/meetings/" + id, 200).path("status").asText());
+    assertTrue(
+        send("college.alpha", "/api/meetings/" + id + "/join", Map.of(), 200)
+            .path("waiting")
+            .asBoolean());
+  }
+
+  @Test
+  void meetingRemindersAreDeduplicatedAndExpiredHistoryIsRetained() throws Exception {
+    var m = send(admin, "/api/meetings", meetingInput("COMBINED", Set.of(), true, 1), 201);
+    long id = m.path("id").asLong();
+    jdbc.update(
+        "UPDATE meetings SET starts_at=?,ends_at=? WHERE id=?",
+        java.sql.Timestamp.from(Instant.now().plusSeconds(300)),
+        java.sql.Timestamp.from(Instant.now().plusSeconds(900)),
+        id);
+    meetingService.maintenance();
+    meetingService.maintenance();
+    assertEquals(
+        4,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM meeting_notifications WHERE meeting_id=? AND kind='STARTS_SOON'",
+            Integer.class,
+            id));
+    jdbc.update(
+        "UPDATE meetings SET starts_at=?,ends_at=? WHERE id=?",
+        java.sql.Timestamp.from(Instant.now().minusSeconds(600)),
+        java.sql.Timestamp.from(Instant.now().minusSeconds(1)),
+        id);
+    meetingService.maintenance();
+    meetingService.maintenance();
+    assertEquals("COMPLETED", read(admin, "/api/meetings/" + id, 200).path("status").asText());
+    assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT count(*) FROM meeting_events WHERE meeting_id=? AND action='EXPIRED'",
+            Integer.class,
+            id));
   }
 }

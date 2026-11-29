@@ -21,3 +21,5 @@ describe('field-specific application validation',()=>{
 });
 
 it("accepts an email identifier for existing login",()=>{ expect(validateInputPayload("/api/auth/login",{username:"safety@example.test",password:"existing"})).toEqual({}); });
+
+it('uses meeting-specific title and scheduling validation without relaxing case fields',()=>{const title='Synthetic shared learning meeting';expect(validateInputPayload('/api/meetings',{title,provider:'JAAS',meetingType:'SCHEDULED',startsAt:'2026-12-01T09:00:00Z',endsAt:'2026-12-01T10:00:00Z'})).toEqual({});expect(validateInputPayload('/api/meetings',{title:'x'.repeat(161)}).title).toBeDefined();expect(validateInputPayload('/api/meetings',{provider:'PUBLIC_ROOM'}).provider).toBeDefined();expect(fieldError('title',title)).not.toBeNull();});
