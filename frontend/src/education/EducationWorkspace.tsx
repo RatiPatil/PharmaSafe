@@ -63,6 +63,7 @@ const emptyAssignment = () => ({
   recipientMode: "INDIVIDUAL",
   studentCode: "",
   requireDocument: false,
+  structuredWork: true,
   sourceOrderId: null as number | null,
   studentCodes: "",
 });
@@ -282,7 +283,8 @@ export function EducationWorkspace() {
   useEffect(() => {
     if (route.section !== "assign") return;
     const changed = Object.entries(assignment).some(
-      ([k, v]) => k !== "recipientMode" && k !== "stage" && !!v,
+      ([k, v]) =>
+        k !== "recipientMode" && k !== "stage" && k !== "structuredWork" && !!v,
     );
     setDirty(changed);
   }, [assignment, route.section]);
@@ -642,7 +644,10 @@ export function EducationWorkspace() {
             href="#/meetings"
             onClick={(e) => {
               if (!leave()) e.preventDefault();
-              else {dirtyRef.current=false;setDirty(false);}
+              else {
+                dirtyRef.current = false;
+                setDirty(false);
+              }
             }}
           >
             Meetings & invitations
@@ -1489,6 +1494,24 @@ export function EducationWorkspace() {
                       />
                       Require supporting PDF on final submission
                     </label>
+                    <label className="edu-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={assignment.structuredWork}
+                        onChange={(e) =>
+                          setAssignment((v) => ({
+                            ...v,
+                            structuredWork: e.target.checked,
+                          }))
+                        }
+                      />
+                      Require structured industry workbench evidence
+                    </label>
+                    <p className="edu-wide">
+                      Structured work adds validated domain-specific inputs and
+                      calculated outputs. Older assignments keep their original
+                      evidence requirements.
+                    </p>
                     <label className="edu-wide">
                       Task description
                       <textarea
@@ -1552,6 +1575,7 @@ export function EducationWorkspace() {
                             .toISOString()
                             .slice(0, 16),
                           requireDocument: o.requireDocument,
+                          structuredWork: true,
                           recipientMode: "INDIVIDUAL",
                           studentCode: "",
                           studentCodes: "",

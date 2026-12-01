@@ -389,3 +389,7 @@ Main Super Admin → Colleges & domain learning → **Reports across domains** p
 ## Role-based meetings
 
 Super Admin, Domain Admin, College Administration and students have a **Meetings & invitations** workspace with permanent PostgreSQL scheduling, scoped invitations, history, notifications, attendance and private Jitsi integration. See [MEETINGS_SETUP.md](MEETINGS_SETUP.md) for the free JaaS Developer plan, backend environment variables, APIs, security/attendance limits and live-media verification checklist. Provider configuration is required to start video; the app does not silently use public rooms.
+
+## Structured domain work and quantitative PV review
+
+[INDUSTRY_WORKFLOWS.md](INDUSTRY_WORKFLOWS.md) explains the versioned seven-domain workbenches, final-submission checks, saved inputs/calculated outputs, PV PRR/ROR calculations and frozen clinical cohort analysis. New assignment forms enable structured work by default; existing assignments and report files retain their original requirements and evidence. V27 adds versioned JSONB snapshots without replacing identity, task or report tables.

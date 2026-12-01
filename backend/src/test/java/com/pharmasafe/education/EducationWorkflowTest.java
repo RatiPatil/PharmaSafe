@@ -1594,4 +1594,111 @@ class EducationWorkflowTest {
             Integer.class,
             id));
   }
+
+  @Test
+  void structuredWorkIsSavedForEveryDomainAndPrivateResultsReachPreservedPdf() throws Exception {
+    register("student.industry", college, Set.of());
+    for (var domain : domains.all) approve("college.alpha", "student.industry", domain.code());
+    String code =
+        jdbc.queryForObject(
+            "SELECT s.student_code FROM edu_students s JOIN users u ON u.id=s.user_id WHERE"
+                + " u.username='student.industry'",
+            String.class);
+    for (var domain : domains.all) {
+      var body = new LinkedHashMap<String, Object>();
+      body.put("collegeId", college);
+      body.put("domain", domain.code());
+      body.put("stage", domain.stages().get(domain.stages().size() - 1));
+      body.put("title", "Structured " + domain.name());
+      body.put("description", "Synthetic sourced industry workflow");
+      body.put("instructions", "Review source and provide validated structured evidence");
+      body.put("dueAt", Instant.now().plusSeconds(86400).toString());
+      body.put("recipientMode", "INDIVIDUAL");
+      body.put("studentCode", code);
+      body.put("requireDocument", false);
+      body.put("structuredWork", true);
+      long id = send("college.alpha", "/api/education/tasks", body, 201).get(0).path("id").asLong();
+      var task = read("student.industry", "/api/education/tasks/" + id, 200);
+      assertEquals(2, task.path("workbenchVersion").asInt());
+      assertTrue(task.has("workbenchSpec"));
+      var input = IndustryWorkbenchTest.fixture(domain.code());
+      var preview =
+          send(
+              "student.industry",
+              "/api/education/tasks/" + id + "/workbench/preview",
+              Map.of("workbook", input),
+              200);
+      assertEquals(domain.code(), preview.path("domain").asText());
+      send(
+          "college.beta",
+          "/api/education/tasks/" + id + "/workbench/preview",
+          Map.of("workbook", input),
+          403);
+      var evidence = new LinkedHashMap<String, String>();
+      for (var f : domain.evidenceFields())
+        evidence.put(
+            f.key(),
+            f.choices().isEmpty()
+                ? "Synthetic source rationale and limitations"
+                : f.choices().get(0));
+      var data = new LinkedHashMap<String, Object>();
+      data.put("expectedVersion", task.path("rowVersion").asLong());
+      data.put("status", "SUBMITTED");
+      data.put("progress", 100);
+      data.put("workDone", "Reviewed the source and documented domain-specific work");
+      data.put("pendingWork", "");
+      data.put("remainingWork", "");
+      data.put("evidence", evidence);
+      data.put("workbook", input);
+      var part = new MockMultipartFile("data", "data.json", "application/json", body(data));
+      var saved =
+          parse(
+              mvc.perform(
+                      multipart("/api/education/tasks/" + id + "/submissions")
+                          .file(part)
+                          .with(as("student.industry"))
+                          .with(csrf()))
+                  .andExpect(status().isCreated())
+                  .andReturn());
+      assertEquals(
+          2,
+          saved
+              .path("submissions")
+              .path("content")
+              .get(0)
+              .path("structuredWork")
+              .path("version")
+              .asInt());
+      read("college.beta", "/api/education/tasks/" + id, 403);
+      send(
+          "college.alpha",
+          "/api/education/tasks/" + id + "/review",
+          Map.of(
+              "expectedVersion",
+              saved.path("rowVersion").asLong(),
+              "outcome",
+              "COMPLETED",
+              "feedback",
+              "Independent source and calculations reviewed"),
+          200);
+    }
+    var report = send(admin, "/api/education/reports", Map.of("studentCode", code), 201);
+    byte[] pdf =
+        mvc.perform(
+                get("/api/education/reports/" + report.path("id").asLong() + "/pdf")
+                    .with(as(admin)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    java.nio.file.Files.createDirectories(java.nio.file.Path.of("target/qa-pdfs"));
+    java.nio.file.Files.write(java.nio.file.Path.of("target/qa-pdfs/industry-progress.pdf"), pdf);
+    try (var document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+      String text =
+          new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+", " ");
+      assertTrue(text.contains("Proportional Reporting Ratio"));
+      assertTrue(text.contains("Calculated Due Date"));
+      assertTrue(text.contains("2.1111"));
+    }
+  }
 }

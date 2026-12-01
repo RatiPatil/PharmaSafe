@@ -148,6 +148,16 @@ public class EducationController {
     return service.detail(a.getName(), id, page);
   }
 
+  public record WorkbookInput(
+      @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(max = 32)
+          Map<String, String> workbook) {}
+
+  @PostMapping("/tasks/{id}/workbench/preview")
+  public Map<String, Object> previewWorkbench(
+      Authentication a, @PathVariable Long id, @Valid @RequestBody WorkbookInput input) {
+    return service.previewWorkbench(a.getName(), id, input.workbook());
+  }
+
   @PostMapping(value = "/tasks/{id}/submissions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseStatus(HttpStatus.CREATED)
   public Map<String, Object> submit(

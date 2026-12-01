@@ -42,6 +42,10 @@ public class EduSubmission {
   @Column(name = "evidence_json", columnDefinition = "jsonb", nullable = false)
   public String evidenceJson;
 
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "structured_json", columnDefinition = "jsonb", nullable = false)
+  public String structuredJson = "{}";
+
   @Column(name = "created_at", nullable = false)
   public Instant createdAt;
 }

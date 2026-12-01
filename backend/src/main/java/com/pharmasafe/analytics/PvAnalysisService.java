@@ -62,7 +62,9 @@ public class PvAnalysisService {
       @NotBlank @Size(max = 3000) String recommendation,
       @Size(max = 64) String caseNumber,
       @Pattern(regexp = "|[a-f0-9-]{36}") String seriesId,
-      @Pattern(regexp = "|[a-f0-9-]{36}") String supersedesId) {}
+      @Pattern(regexp = "|[a-f0-9-]{36}") String supersedesId,
+      @Size(max = 128) String targetProduct,
+      @Size(max = 200) String targetReaction) {}
 
   private User actor(String username) {
     User u = access.actor(username);
@@ -131,9 +133,84 @@ public class PvAnalysisService {
     return v;
   }
 
+  public record QuantitativeInput(
+      @NotBlank @Size(max = 128) String targetProduct,
+      @NotBlank @Size(max = 200) String targetReaction) {}
+
+  public Map<String, Object> quantitative(
+      String username, String seriesId, QuantitativeInput input) {
+    var actor = actor(username);
+    var source = seriesService.readable(seriesId, actor);
+    if (input.targetProduct() == null
+        || input.targetProduct().isBlank()
+        || input.targetReaction() == null
+        || input.targetReaction().isBlank())
+      throw new IllegalArgumentException("Enter both exact target medicine and event names");
+    try {
+      var rows = json.readTree(source.getSnapshotJson()).path("caseListing");
+      long a = 0, b = 0, c = 0, d = 0, excluded = 0;
+      for (var row : rows) {
+        if (!hasNamedValue(row.path("products")) || !hasNamedValue(row.path("reactions"))) {
+          excluded++;
+          continue;
+        }
+        boolean product = contains(row.path("products"), input.targetProduct()),
+            event = contains(row.path("reactions"), input.targetReaction());
+        if (product && event) a++;
+        else if (product) b++;
+        else if (event) c++;
+        else d++;
+      }
+      var outputs = DisproportionalityCalculator.calculate(a, b, c, d);
+      return Map.of(
+          "targetProduct",
+          input.targetProduct().trim(),
+          "targetReaction",
+          input.targetReaction().trim(),
+          "seriesId",
+          source.id,
+          "seriesName",
+          source.name,
+          "sourcePdfSha256",
+          source.pdfSha256,
+          "excludedIncompleteCases",
+          excluded,
+          "counts",
+          Map.of("a", a, "b", b, "c", c, "d", d),
+          "outputs",
+          outputs,
+          "interpretation",
+          "Exact, case-insensitive names and one case per cell within the frozen cohort."
+              + " Co-occurrence is not drug-event attribution. Selection bias, sparse data and"
+              + " confounding require independent review; these are not incidence rates or"
+              + " validated signals.");
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new IllegalStateException("Stored cohort cannot be read", e);
+    }
+  }
+
+  private boolean hasNamedValue(JsonNode values) {
+    for (var value : values) if (!value.asText().isBlank()) return true;
+    return false;
+  }
+
+  private boolean contains(JsonNode values, String target) {
+    for (var value : values) if (value.asText().trim().equalsIgnoreCase(target.trim())) return true;
+    return false;
+  }
+
   private Map<String, Object> view(PvAnalysisRecord r) {
     var v = new LinkedHashMap<String, Object>();
     v.put("id", r.id);
+    if (r.snapshotJson != null && !r.snapshotJson.isBlank())
+      try {
+        var old = json.readTree(r.snapshotJson);
+        if (old.has("quantitativeReview"))
+          v.put("quantitativeReview", json.convertValue(old.get("quantitativeReview"), Map.class));
+      } catch (Exception e) {
+        throw new IllegalStateException("Stored analysis snapshot cannot be read", e);
+      }
+
     v.put("title", r.title);
     v.put("objective", r.objective);
     v.put("findings", r.findings);
@@ -244,6 +321,21 @@ public class PvAnalysisService {
       } catch (Exception e) {
         throw new IllegalStateException("Stored case-series evidence is unreadable", e);
       }
+    if (d.targetProduct() != null && !d.targetProduct().isBlank()
+        || d.targetReaction() != null && !d.targetReaction().isBlank()) {
+      if (r.series == null)
+        throw new IllegalArgumentException(
+            "Select a saved comparator case series for quantitative analysis");
+      var quantitative =
+          quantitative(
+              username, r.series.id, new QuantitativeInput(d.targetProduct(), d.targetReaction()));
+      var outputs = (Map<?, ?>) quantitative.get("outputs");
+      if (!Boolean.TRUE.equals(outputs.get("estimable")))
+        throw new IllegalArgumentException(
+            "The selected cohort cannot estimate disproportionality; use a broader comparator"
+                + " population");
+      snapshot.set("quantitativeReview", json.valueToTree(quantitative));
+    }
     snapshot.put(
         "reviewRoute",
         "Available to the Safety Manager and PV Analyst administration for evaluation; not a"

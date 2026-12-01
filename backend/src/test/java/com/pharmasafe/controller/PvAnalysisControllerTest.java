@@ -576,4 +576,68 @@ class PvAnalysisControllerTest {
     assertEquals(0, reviews.count());
     assertArrayEquals(original, records.findById(id).orElseThrow().pdfBytes);
   }
+
+  @Test
+  void quantitativeAnalysisUsesOnlyAuthorizedFrozenCasesAndPersistsCalculatedPdf()
+      throws Exception {
+    var comparator = safety("PV-COMPARATOR", "Approved");
+    comparator.getProducts().get(0).setProductName("Synthetic comparator medicine");
+    comparator.getEvents().get(0).setEventVerbatim("Synthetic other reaction");
+    cases.saveAndFlush(comparator);
+    var cohort = capture();
+    String id = cohort.path("id").asText();
+    var input =
+        Map.of("targetProduct", "Synthetic Product", "targetReaction", "Synthetic reaction");
+    var data =
+        json.readTree(
+            mvc.perform(
+                    post("/api/pv-analyses/series/" + id + "/disproportionality")
+                        .with(as(analyst))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsBytes(input)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertEquals(1, data.path("counts").path("a").asInt());
+    assertEquals(1, data.path("counts").path("d").asInt());
+    assertTrue(data.path("outputs").path("estimable").asBoolean());
+    mvc.perform(
+            post("/api/pv-analyses/series/" + id + "/disproportionality")
+                .with(as(other))
+                .with(csrf())
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(input)))
+        .andExpect(status().isForbidden());
+    comparator.getProducts().get(0).setProductName("Synthetic Product");
+    cases.saveAndFlush(comparator);
+    var body = new LinkedHashMap<String, Object>(input);
+    body.put("seriesId", id);
+    body.put("title", "Frozen quantitative review");
+    body.put("objective", "Reproducible comparative review");
+    body.put("findings", "Sparse source population requires further clinical evaluation");
+    body.put("recommendation", "Do not infer incidence or causality");
+    var saved =
+        json.readTree(
+            mvc.perform(
+                    post("/api/pv-analyses")
+                        .with(as(analyst))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsBytes(body)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertEquals(1, saved.path("quantitativeReview").path("counts").path("d").asInt());
+    var record = records.findById(saved.path("id").asText()).orElseThrow();
+    assertTrue(record.snapshotJson.contains("quantitativeReview"));
+    try (var pdf = org.apache.pdfbox.Loader.loadPDF(record.pdfBytes)) {
+      String text =
+          new org.apache.pdfbox.text.PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+      assertTrue(text.contains("Reporting Odds Ratio"));
+      assertTrue(text.contains("Frozen"));
+    }
+  }
 }

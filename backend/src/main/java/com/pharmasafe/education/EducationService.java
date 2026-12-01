@@ -23,6 +23,7 @@ public class EducationService {
   private final UserRepository users;
   private final EducationDomains domains;
   private final EducationAccess access;
+  private final IndustryWorkbench workbench;
   private final PasswordEncoder encoder;
   private final ObjectMapper json;
   private final AuditService audit;
@@ -35,7 +36,9 @@ public class EducationService {
       PasswordEncoder e,
       ObjectMapper j,
       AuditService au,
-      CasePdfRenderer r) {
+      CasePdfRenderer r,
+      IndustryWorkbench workbench) {
+    this.workbench = workbench;
     users = u;
     domains = d;
     access = a;
@@ -101,7 +104,8 @@ public class EducationService {
       @Positive Long sourceOrderId,
       @Size(max = 100)
           Set<@Pattern(regexp = "(?:ST-[0-9]{6,18}|[A-Z0-9][A-Z0-9-]{2,15}-[0-9]{4,15})") String>
-              studentCodes) {}
+              studentCodes,
+      boolean structuredWork) {}
 
   public record Submit(
       @NotNull @PositiveOrZero Long expectedVersion,
@@ -110,7 +114,8 @@ public class EducationService {
       @NotBlank @Size(max = 5000) String workDone,
       @NotNull @Size(max = 3000) String pendingWork,
       @NotNull @Size(max = 3000) String remainingWork,
-      @NotNull @Size(max = 7) Map<String, String> evidence) {}
+      @NotNull @Size(max = 7) Map<String, String> evidence,
+      @Size(max = 32) Map<String, String> workbook) {}
 
   public record Review(
       @NotNull @PositiveOrZero Long expectedVersion,
@@ -950,6 +955,7 @@ public class EducationService {
     v.put("studentName", t.student.user.getFullName());
     v.put("domain", t.domain);
     v.put("stage", t.stage);
+    v.put("workbenchVersion", t.workbenchVersion);
     v.put("title", t.title);
     v.put("description", t.description);
     v.put("instructions", t.instructions);
@@ -1065,6 +1071,7 @@ public class EducationService {
       t.instructions = d.instructions.trim();
       t.dueAt = d.dueAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
       t.requireDocument = d.requireDocument;
+      t.workbenchVersion = d.structuredWork ? 2 : 1;
       t.status = "NOT_STARTED";
       t.createdAt = Instant.now();
       t.updatedAt = t.createdAt;
@@ -1096,6 +1103,7 @@ public class EducationService {
     v.put("pendingWork", s.pendingWork);
     v.put("remainingWork", s.remainingWork);
     v.put("evidence", parse(s.evidenceJson));
+    v.put("structuredWork", parse(s.structuredJson));
     v.put("createdAt", s.createdAt);
     v.put("studentCode", s.student.studentCode);
     v.put("sourceVersion", s.sourceVersion);
@@ -1150,6 +1158,7 @@ public class EducationService {
     var a = actor(name);
     var t = authorizedTask(a, id, false);
     var v = taskView(t);
+    if (t.workbenchVersion == 2) v.put("workbenchSpec", workbench.spec(t.domain, t.stage));
     v.put(
         "submissions",
         paged(
@@ -1196,6 +1205,19 @@ public class EducationService {
     }
   }
 
+  public Map<String, Object> previewWorkbench(String name, Long id, Map<String, String> values) {
+    var a = actor(name);
+    if (!student(a))
+      throw new AccessDeniedException("Only the assigned student can calculate draft work");
+    var t = authorizedTask(a, id, false);
+    membership(a, t.domain, false);
+    if (t.workbenchVersion != 2)
+      throw new IllegalArgumentException("This assignment uses the legacy evidence form");
+    if (t.archived || Set.of("SUBMITTED", "COMPLETED").contains(t.status))
+      throw new IllegalArgumentException("This assignment is not editable");
+    return workbench.evaluate(t.domain, t.stage, values, false);
+  }
+
   @Transactional
   public Map<String, Object> submit(String name, Long id, Submit d, MultipartFile upload) {
     var a = actor(name);
@@ -1213,6 +1235,34 @@ public class EducationService {
       throw new IllegalArgumentException(
           "Resolve pending and remaining work before final submission");
     domains.evidence(t.domain, d.evidence, finalWork);
+    var structured =
+        t.workbenchVersion == 2
+            ? workbench.evaluate(t.domain, t.stage, d.workbook, finalWork)
+            : Map.<String, Object>of();
+    if (t.workbenchVersion == 1 && d.workbook != null && !d.workbook.isEmpty())
+      throw new IllegalArgumentException("Legacy assignments do not accept structured workbooks");
+    if (finalWork
+        && t.workbenchVersion == 2
+        && t.domain.equals("ROLE_QUALITY_REVIEWER")
+        && d.workbook.get("qcDisposition") != null
+        && !d.workbook.get("qcDisposition").isBlank()
+        && !("Pass".equals(d.workbook.get("qcDisposition"))
+            == "Acceptable".equals(d.evidence.get("recommendation"))))
+      throw new IllegalArgumentException(
+          "QC narrative recommendation and structured disposition must agree");
+    if (finalWork && t.workbenchVersion == 2 && t.domain.equals("ROLE_MEDICAL_REVIEWER")) {
+      String criterion = d.workbook.get("seriousnessCriterion"),
+          serious = d.evidence.get("seriousness");
+      if (criterion != null
+          && !criterion.isBlank()
+          && ("Serious".equals(serious)
+                  && Set.of("None", "Insufficient information").contains(criterion)
+              || "Non-serious".equals(serious) && !"None".equals(criterion)
+              || "Undetermined".equals(serious) && !"Insufficient information".equals(criterion)))
+        throw new IllegalArgumentException(
+            "Medical seriousness and its supporting criterion must agree");
+    }
+
     if (finalWork && t.requireDocument && (upload == null || upload.isEmpty()))
       throw new IllegalArgumentException("Upload the required PDF with your final submission");
     byte[] bytes = upload == null || upload.isEmpty() ? null : file(upload);
@@ -1226,6 +1276,7 @@ public class EducationService {
     s.pendingWork = d.pendingWork.trim();
     s.remainingWork = d.remainingWork.trim();
     s.evidenceJson = encode(d.evidence);
+    s.structuredJson = encode(structured);
     s.createdAt = Instant.now();
     save(s);
     if (bytes != null) {
@@ -1510,6 +1561,10 @@ public class EducationService {
         Map.of(
             "documentKind",
             "EDUCATION_PROGRESS",
+            "reportId",
+            "EDU-" + UUID.randomUUID(),
+            "generatedAtUtc",
+            Instant.now().toString(),
             "generatedBy",
             name,
             "generatedAt",

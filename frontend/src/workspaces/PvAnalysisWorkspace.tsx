@@ -18,7 +18,49 @@ type Trends = {
   outcomes: Record<string, number>;
   interpretation: string;
 };
+type QuantitativeReview = {
+  targetProduct: string;
+  targetReaction: string;
+  seriesName: string;
+  excludedIncompleteCases?: number;
+  counts: Record<string, number>;
+  outputs: Record<string, unknown>;
+  interpretation: string;
+};
+function QuantitativeResults({ value }: { value: QuantitativeReview }) {
+  return (
+    <section
+      className="ws-card"
+      aria-label="Frozen cohort quantitative results"
+    >
+      <h3>Exploratory disproportionality · {value.seriesName}</h3>
+      <p>
+        {value.targetProduct} / {value.targetReaction}
+      </p>
+      <p>
+        A: {value.counts.a} · B: {value.counts.b} · C: {value.counts.c} · D:{" "}
+        {value.counts.d}
+      </p>
+      <p>
+        Cases excluded for missing medicine or event names:{" "}
+        {value.excludedIncompleteCases || 0}
+      </p>
+      <dl className="ws-form">
+        {Object.entries(value.outputs).map(([key, result]) => (
+          <div key={key}>
+            <dt>{key.replace(/([a-z])([A-Z])/g, "$1 $2")}</dt>
+            <dd style={{ margin: 0, overflowWrap: "anywhere" }}>
+              {String(result)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p>{value.interpretation}</p>
+    </section>
+  );
+}
 type Analysis = {
+  quantitativeReview?: QuantitativeReview;
   id: string;
   title: string;
   objective: string;
@@ -45,6 +87,8 @@ const blank = () => ({
   caseNumber: "",
   seriesId: "",
   supersedesId: "",
+  targetProduct: "",
+  targetReaction: "",
 });
 export function PvAnalysisWorkspace({
   dashboardOnly = false,
@@ -56,6 +100,10 @@ export function PvAnalysisWorkspace({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { user } = useAuth();
+  const [quantitative, setQuantitative] = useState<QuantitativeReview | null>(
+    null,
+  );
+  const [calculating, setCalculating] = useState(false);
   const writer = user?.role === "ROLE_PV_ANALYST";
   const [trends, setTrends] = useState<Trends | null>(null),
     [records, setRecords] = useState<Page<Analysis>>({
@@ -309,7 +357,13 @@ export function PvAnalysisWorkspace({
           employeeId={employeeId}
           onDirtyChange={setSeriesDirty}
           onUse={(s) => {
-            setForm((v) => ({ ...v, seriesId: s.id }));
+            setQuantitative(null);
+            setForm((v) => ({
+              ...v,
+              seriesId: s.id,
+              targetProduct: "",
+              targetReaction: "",
+            }));
             setSeriesDirty(false);
             setTab("reports");
             refreshReports();
@@ -413,9 +467,15 @@ export function PvAnalysisWorkspace({
                 <select
                   aria-label="Analysis case series"
                   value={form.seriesId}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, seriesId: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setQuantitative(null);
+                    setForm((v) => ({
+                      ...v,
+                      seriesId: e.target.value,
+                      targetProduct: "",
+                      targetReaction: "",
+                    }));
+                  }}
                 >
                   <option value="">
                     Global reviewed-case trends / single case
@@ -437,6 +497,87 @@ export function PvAnalysisWorkspace({
                   Showing your latest 20; open an older series there to use it.
                 </small>
               </label>
+              {form.seriesId && (
+                <fieldset className="ws-full">
+                  <legend>Optional quantitative medicine/event review</legend>
+                  <p>
+                    Use exact names from the frozen series. A broad comparator
+                    population is required; product/event-filtered cohorts may
+                    not be estimable.
+                  </p>
+                  <div className="ws-form">
+                    <label>
+                      Target medicine (exact frozen name)
+                      <input
+                        aria-label="Quantitative target medicine"
+                        maxLength={128}
+                        value={form.targetProduct}
+                        onChange={(e) => {
+                          setQuantitative(null);
+                          setForm((v) => ({
+                            ...v,
+                            targetProduct: e.target.value,
+                          }));
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Target event (exact frozen name)
+                      <input
+                        aria-label="Quantitative target event"
+                        maxLength={200}
+                        value={form.targetReaction}
+                        onChange={(e) => {
+                          setQuantitative(null);
+                          setForm((v) => ({
+                            ...v,
+                            targetReaction: e.target.value,
+                          }));
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={
+                      calculating ||
+                      !form.targetProduct.trim() ||
+                      !form.targetReaction.trim()
+                    }
+                    onClick={async () => {
+                      setCalculating(true);
+                      setError("");
+                      setQuantitative(null);
+                      try {
+                        setQuantitative(
+                          await apiRequest<QuantitativeReview>(
+                            `/api/pv-analyses/series/${form.seriesId}/disproportionality`,
+                            "POST",
+                            {
+                              targetProduct: form.targetProduct.trim(),
+                              targetReaction: form.targetReaction.trim(),
+                            },
+                          ),
+                        );
+                      } catch (e) {
+                        setError((e as Error).message);
+                      } finally {
+                        setCalculating(false);
+                      }
+                    }}
+                  >
+                    {calculating
+                      ? "Calculating…"
+                      : "Calculate from frozen cases"}
+                  </button>
+                  {quantitative && <QuantitativeResults value={quantitative} />}
+                  <p>
+                    These exploratory measures do not establish causality or
+                    incidence. Results are recalculated and preserved when the
+                    analysis report is saved.
+                  </p>
+                </fieldset>
+              )}
               {form.supersedesId && (
                 <p className="ws-full">
                   New replacement for report {form.supersedesId}. The original
@@ -493,6 +634,9 @@ export function PvAnalysisWorkspace({
                         <p className="ws-prose">{value}</p>
                       </div>
                     ))}
+                    {r.quantitativeReview && (
+                      <QuantitativeResults value={r.quantitativeReview} />
+                    )}
                     <small style={{ overflowWrap: "anywhere" }}>
                       SHA-256: {r.sha256}
                     </small>
@@ -538,6 +682,10 @@ export function PvAnalysisWorkspace({
                               caseNumber: "",
                               seriesId: r.seriesId || "",
                               supersedesId: r.id,
+                              targetProduct:
+                                r.quantitativeReview?.targetProduct || "",
+                              targetReaction:
+                                r.quantitativeReview?.targetReaction || "",
                             });
                             setNotice(
                               "Prepare a new report addressing the manager response. The previous report remains unchanged.",

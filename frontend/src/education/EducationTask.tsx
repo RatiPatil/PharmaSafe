@@ -1,3 +1,4 @@
+import { IndustryWorkbook, WorkResults } from "./IndustryWorkbook";
 import { useEffect, useRef, useState } from "react";
 import {
   apiRequest,
@@ -19,6 +20,7 @@ const blank = () => ({
   pendingWork: "",
   remainingWork: "",
   evidence: {} as Record<string, string>,
+  workbook: {} as Record<string, string>,
 });
 export function EducationTask({
   id,
@@ -50,6 +52,7 @@ export function EducationTask({
   const fileInput = useRef<HTMLInputElement>(null);
   const dirty =
     Object.values(form.evidence).some(Boolean) ||
+    Object.values(form.workbook).some(Boolean) ||
     !!form.workDone ||
     !!form.pendingWork ||
     !!form.remainingWork ||
@@ -206,166 +209,214 @@ export function EducationTask({
                 : "Supporting PDF documents are optional."}
             </p>
           </section>
-          {data.archived&&<p role="status" className="ws-notice">This assignment is archived. Its submissions and documents are retained for reference. New responses and reviews are closed.</p>}
-          {student && !data.archived && !["SUBMITTED", "COMPLETED"].includes(data.status) && (
-            <form
-              className="ws-card ws-form"
-              aria-label="Student work response"
-              inert={busy || undefined}
-              onSubmit={submit}
-            >
-              <h2>Complete your domain work</h2>
-              <label>
-                Response status
-                <select
-                  aria-label="Response status"
-                  value={form.status}
-                  onChange={(e) =>
-                    setForm((v) => ({
-                      ...v,
-                      status: e.target.value,
-                      progress:
-                        e.target.value === "SUBMITTED"
-                          ? 100
-                          : Math.min(v.progress, 99),
-                    }))
-                  }
-                >
-                  <option value="IN_PROGRESS">Save progress</option>
-                  <option value="SUBMITTED">
-                    Submit completed work for review
-                  </option>
-                </select>
-              </label>
-              <label>
-                Completion percentage
-                <input
-                  type="number"
-                  min={0}
-                  max={form.status === "SUBMITTED" ? 100 : 99}
-                  step={1}
-                  required
-                  disabled={form.status === "SUBMITTED"}
-                  value={form.progress}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, progress: Number(e.target.value) }))
-                  }
-                />
-              </label>
-              <label className="edu-wide">
-                Work completed
-                <textarea
-                  name="workDone"
-                  required
-                  maxLength={5000}
-                  value={form.workDone}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, workDone: e.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                Pending work
-                <textarea
-                  name="pendingWork"
-                  maxLength={3000}
-                  value={form.pendingWork}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, pendingWork: e.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                Remaining work
-                <textarea
-                  name="remainingWork"
-                  maxLength={3000}
-                  value={form.remainingWork}
-                  onChange={(e) =>
-                    setForm((v) => ({ ...v, remainingWork: e.target.value }))
-                  }
-                />
-              </label>
-              <fieldset className="edu-wide edu-evidence">
-                <legend>Domain evidence · {domain.name}</legend>
-                <div className="ws-form">
-                  {domain.evidenceFields.map((f) => (
-                    <label
-                      key={f.key}
-                      className={f.choices.length ? "" : "edu-wide"}
-                    >
-                      {f.label}
-                      {f.choices.length ? (
-                        <select
-                          aria-label={f.label}
-                          required={form.status === "SUBMITTED"}
-                          value={form.evidence[f.key] || ""}
-                          onChange={(e) =>
-                            setForm((v) => ({
-                              ...v,
-                              evidence: {
-                                ...v.evidence,
-                                [f.key]: e.target.value,
-                              },
-                            }))
-                          }
-                        >
-                          <option value="">Select a value</option>
-                          {f.choices.map((c) => (
-                            <option key={c}>{c}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <textarea
-                          aria-label={f.label}
-                          required={form.status === "SUBMITTED"}
-                          maxLength={f.max}
-                          value={form.evidence[f.key] || ""}
-                          onChange={(e) =>
-                            setForm((v) => ({
-                              ...v,
-                              evidence: {
-                                ...v.evidence,
-                                [f.key]: e.target.value,
-                              },
-                            }))
-                          }
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <label className="edu-wide">
-                Supporting PDF document
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  required={form.status === "SUBMITTED" && data.requireDocument}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0] || null;
-                    if (f && f.size > 5 * 1024 * 1024) {
-                      setError("Upload a PDF of at most 5 MB");
-                      e.target.value = "";
-                      setFile(null);
-                    } else setFile(f);
-                  }}
-                />
-                <small>
-                  PDF only, maximum 5 MB. Documents are saved privately with
-                  this response.
-                </small>
-              </label>
-              <button disabled={busy} type="submit" className="ws-primary">
-                {busy ? "Saving response…" : "Save student response"}
-              </button>
-            </form>
+          {data.archived && (
+            <p role="status" className="ws-notice">
+              This assignment is archived. Its submissions and documents are
+              retained for reference. New responses and reviews are closed.
+            </p>
           )}
+          {student &&
+            !data.archived &&
+            !["SUBMITTED", "COMPLETED"].includes(data.status) && (
+              <form
+                className="ws-card ws-form"
+                aria-label="Student work response"
+                inert={busy || undefined}
+                onSubmit={submit}
+              >
+                <h2>Complete your domain work</h2>
+                <label>
+                  Response status
+                  <select
+                    aria-label="Response status"
+                    value={form.status}
+                    onChange={(e) =>
+                      setForm((v) => ({
+                        ...v,
+                        status: e.target.value,
+                        progress:
+                          e.target.value === "SUBMITTED"
+                            ? 100
+                            : Math.min(v.progress, 99),
+                      }))
+                    }
+                  >
+                    <option value="IN_PROGRESS">Save progress</option>
+                    <option value="SUBMITTED">
+                      Submit completed work for review
+                    </option>
+                  </select>
+                </label>
+                {data.submissions?.page === 0 &&
+                  data.submissions.content[0] && (
+                    <div className="edu-wide">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const s = data.submissions!.content[0];
+                          setForm({
+                            status: "IN_PROGRESS",
+                            progress: Math.min(99, s.progress),
+                            workDone: s.workDone,
+                            pendingWork: s.pendingWork,
+                            remainingWork: s.remainingWork,
+                            evidence: { ...s.evidence },
+                            workbook: { ...s.structuredWork?.inputs },
+                          });
+                          setNotice(
+                            "Latest saved response copied into this draft. Original submissions remain unchanged.",
+                          );
+                        }}
+                      >
+                        Continue from latest saved response
+                      </button>
+                    </div>
+                  )}
+                <label>
+                  Completion percentage
+                  <input
+                    type="number"
+                    min={0}
+                    max={form.status === "SUBMITTED" ? 100 : 99}
+                    step={1}
+                    required
+                    disabled={form.status === "SUBMITTED"}
+                    value={form.progress}
+                    onChange={(e) =>
+                      setForm((v) => ({
+                        ...v,
+                        progress: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </label>
+                <label className="edu-wide">
+                  Work completed
+                  <textarea
+                    name="workDone"
+                    required
+                    maxLength={5000}
+                    value={form.workDone}
+                    onChange={(e) =>
+                      setForm((v) => ({ ...v, workDone: e.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Pending work
+                  <textarea
+                    name="pendingWork"
+                    maxLength={3000}
+                    value={form.pendingWork}
+                    onChange={(e) =>
+                      setForm((v) => ({ ...v, pendingWork: e.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Remaining work
+                  <textarea
+                    name="remainingWork"
+                    maxLength={3000}
+                    value={form.remainingWork}
+                    onChange={(e) =>
+                      setForm((v) => ({ ...v, remainingWork: e.target.value }))
+                    }
+                  />
+                </label>
+                {data.workbenchVersion === 2 && data.workbenchSpec && (
+                  <IndustryWorkbook
+                    id={id}
+                    spec={data.workbenchSpec}
+                    values={form.workbook}
+                    finalWork={form.status === "SUBMITTED"}
+                    onChange={(values) =>
+                      setForm((v) => ({ ...v, workbook: values }))
+                    }
+                  />
+                )}
+                <fieldset className="edu-wide edu-evidence">
+                  <legend>Domain evidence · {domain.name}</legend>
+                  <div className="ws-form">
+                    {domain.evidenceFields.map((f) => (
+                      <label
+                        key={f.key}
+                        className={f.choices.length ? "" : "edu-wide"}
+                      >
+                        {f.label}
+                        {f.choices.length ? (
+                          <select
+                            aria-label={f.label}
+                            required={form.status === "SUBMITTED"}
+                            value={form.evidence[f.key] || ""}
+                            onChange={(e) =>
+                              setForm((v) => ({
+                                ...v,
+                                evidence: {
+                                  ...v.evidence,
+                                  [f.key]: e.target.value,
+                                },
+                              }))
+                            }
+                          >
+                            <option value="">Select a value</option>
+                            {f.choices.map((c) => (
+                              <option key={c}>{c}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <textarea
+                            aria-label={f.label}
+                            required={form.status === "SUBMITTED"}
+                            maxLength={f.max}
+                            value={form.evidence[f.key] || ""}
+                            onChange={(e) =>
+                              setForm((v) => ({
+                                ...v,
+                                evidence: {
+                                  ...v.evidence,
+                                  [f.key]: e.target.value,
+                                },
+                              }))
+                            }
+                          />
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="edu-wide">
+                  Supporting PDF document
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    required={
+                      form.status === "SUBMITTED" && data.requireDocument
+                    }
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      if (f && f.size > 5 * 1024 * 1024) {
+                        setError("Upload a PDF of at most 5 MB");
+                        e.target.value = "";
+                        setFile(null);
+                      } else setFile(f);
+                    }}
+                  />
+                  <small>
+                    PDF only, maximum 5 MB. Documents are saved privately with
+                    this response.
+                  </small>
+                </label>
+                <button disabled={busy} type="submit" className="ws-primary">
+                  {busy ? "Saving response…" : "Save student response"}
+                </button>
+              </form>
+            )}
           {student && data.status === "SUBMITTED" && (
             <p className="ws-notice">
-              Your completed work is submitted. Your College Administration will review
-              it and provide feedback.
+              Your completed work is submitted. Your College Administration will
+              review it and provide feedback.
             </p>
           )}
           {data.status === "COMPLETED" && (
@@ -426,6 +477,33 @@ export function EducationTask({
                     </div>
                   ))}
                 </dl>
+                {s.structuredWork?.version === 2 && (
+                  <>
+                    <details className="edu-work-inputs">
+                      <summary>
+                        Structured source inputs · version{" "}
+                        {s.structuredWork.version}
+                      </summary>
+                      <dl className="edu-domain-evidence">
+                        {Object.entries(s.structuredWork.inputs || {}).map(
+                          ([key, value]) => (
+                            <div key={key}>
+                              <dt>
+                                {data.workbenchSpec?.fields.find(
+                                  (f) => f.key === key,
+                                )?.label || key}
+                              </dt>
+                              <dd className="edu-preserve">
+                                {value || "Not recorded"}
+                              </dd>
+                            </div>
+                          ),
+                        )}
+                      </dl>
+                    </details>
+                    <WorkResults work={s.structuredWork} />
+                  </>
+                )}
                 {s.documents.map((doc) => (
                   <div key={doc.id} className="edu-document">
                     <span>

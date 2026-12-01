@@ -67,6 +67,9 @@ public class EduTask {
   @Column(nullable = false)
   public boolean archived;
 
+  @Column(name = "workbench_version", nullable = false)
+  public int workbenchVersion = 1;
+
   @Version
   @Column(name = "row_version", nullable = false)
   public long rowVersion;

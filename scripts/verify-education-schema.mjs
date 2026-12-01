@@ -85,5 +85,15 @@ try{
  for(const table of ['edu_work_orders','edu_tasks','edu_students','edu_colleges','edu_management_changes'])await assert.rejects(db.exec(`DELETE FROM ${table}`),e=>e.code==='23514');
  for(const table of ['edu_task_submissions','edu_task_feedback','edu_submission_documents','edu_progress_reports'])await assert.rejects(db.exec(`DELETE FROM ${table}`),e=>e.code==='23514');
  await assert.rejects(db.exec("UPDATE users SET role='ROLE_CASE_PROCESSOR' WHERE username='edu-student'"),e=>e.code==='23514');
+ const legacySnapshot=(await db.query(`SELECT structured_json FROM edu_task_submissions WHERE task_id=${tid} ORDER BY id LIMIT 1`)).rows[0];assert.deepEqual(legacySnapshot.structured_json,{});
+ await assert.rejects(db.exec(`UPDATE edu_tasks SET workbench_version=2 WHERE id=${tid}`),e=>e.code==='23514');
+ await db.exec(task(studentId,ca,await uid('edu-alpha')).replace('college_id,student_id,assigned_by','workbench_version,college_id,student_id,assigned_by').replace('VALUES(','VALUES(2,'));const advanced=(await db.query('SELECT id FROM edu_tasks WHERE workbench_version=2 ORDER BY id DESC LIMIT 1')).rows[0].id;
+ const versioned=submission().replace(`VALUES(${tid},`,`VALUES(${advanced},`);
+ await assert.rejects(db.exec(versioned),e=>e.code==='23514');
+ const evidence={version:2,domain:'ROLE_CASE_PROCESSOR',stage:'Case intake',inputs:{sourceReference:'Synthetic source'},outputs:{readiness:'Ready for review',missingFields:[]}};
+ const withSnapshot=(value)=>versioned.replace('evidence_json,created_at','structured_json,evidence_json,created_at').replace("'{}'::jsonb,CURRENT_TIMESTAMP",`'${JSON.stringify(value)}'::jsonb,'{}'::jsonb,CURRENT_TIMESTAMP`);
+ await assert.rejects(db.exec(withSnapshot({...evidence,stage:'Duplicate review'})),e=>e.code==='23514');
+ await db.exec(withSnapshot(evidence));await assert.rejects(db.exec(`UPDATE edu_task_submissions SET structured_json='{}' WHERE task_id=${advanced}`),e=>e.code==='23514');
+ console.log('PASS V27 versioned domain workbooks: preserved legacy evidence, immutable task specification, source/stage matching and append-only calculated snapshots');
  console.log('PASS V25 multi-domain reports and V24 college-sequenced IDs and mandatory seven-domain enrollment and single active all-domain admin upgrade and college workflow schema: college-bound unique Student IDs, fixed enrollment and task recipients, seven-domain stage integrity, scoped approvals/assignment/report authors, current revisions, composite FKs and immutable submissions/feedback/documents/reports');
 }finally{await db.close();}

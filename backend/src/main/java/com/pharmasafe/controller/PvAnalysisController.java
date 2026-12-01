@@ -32,6 +32,14 @@ public class PvAnalysisController {
     return service.workSummary(a.getName(), userId);
   }
 
+  @PostMapping("/series/{id}/disproportionality")
+  public Map<String, Object> quantitative(
+      Authentication a,
+      @PathVariable String id,
+      @Valid @RequestBody PvAnalysisService.QuantitativeInput input) {
+    return service.quantitative(a.getName(), id, input);
+  }
+
   @GetMapping("/trends")
   public Map<String, Object> trends(Authentication a) {
     return service.trends(a.getName());

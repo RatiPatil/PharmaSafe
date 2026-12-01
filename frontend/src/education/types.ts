@@ -1,3 +1,4 @@
+import type { WorkSpec, StructuredWork } from "./IndustryWorkbook";
 export type Domain = {
   code: string;
   name: string;
@@ -41,7 +42,7 @@ export type Overview = {
   username: string;
   collegeId: number | null;
   assignedDomain: string | null;
-  pendingStudentApprovals?:number;
+  pendingStudentApprovals?: number;
   studentCode: string | null;
   domains: Card[];
   updatedAt: string;
@@ -86,7 +87,7 @@ export type Admin = {
 };
 export type Report = {
   collegeName?: string | null;
-  domains?:string[];
+  domains?: string[];
   id: number;
   domain: string | null;
   collegeId: number | null;
@@ -98,6 +99,8 @@ export type Report = {
   createdAt: string;
 };
 export type Task = {
+  workbenchVersion?: number;
+  workbenchSpec?: WorkSpec;
   id: number;
   collegeId: number;
   collegeName: string;
@@ -121,6 +124,7 @@ export type Task = {
   submissions?: Page<Submission>;
 };
 export type Submission = {
+  structuredWork?: StructuredWork;
   id: number;
   status: string;
   progress: number;
