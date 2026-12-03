@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GraduationCap,
+  LayoutDashboard,
+  Clock,
+  UserRound,
+  Settings,
+  Video,
   Building2,
   ClipboardList,
   Stethoscope,
@@ -45,6 +50,7 @@ import type {
 } from "./types";
 import "../components/RoleWorkspace.css";
 import "./education.css";
+import { ProfileCompletion } from "./ProfileCompletion";
 const icons = [
   ClipboardList,
   Stethoscope,
@@ -54,6 +60,11 @@ const icons = [
   ShieldCheck,
   Search,
 ];
+const educationNavigationIcons: Record<string, typeof Menu> = {
+  dashboard: LayoutDashboard, colleges: Building2, students: Users,
+  work: ClipboardList, assign: FileCheck, completed: BadgeCheck,
+  pending: Clock, reports: FileCheck, profile: UserRound, settings: Settings,
+};
 const emptyAssignment = () => ({
   title: "",
   description: "",
@@ -549,6 +560,7 @@ export function EducationWorkspace() {
               ].map((section) => (
                 <button
                   key={section}
+                  title={section.charAt(0).toUpperCase() + section.slice(1)}
                   onClick={() => {
                     if (section === "completed" || section === "pending") {
                       setStatus("");
@@ -557,6 +569,7 @@ export function EducationWorkspace() {
                   }}
                   aria-current={route.section === section ? "page" : undefined}
                 >
+                  {(() => { const Icon = educationNavigationIcons[section]; return <Icon size={17} aria-hidden="true" />; })()}
                   {
                     (
                       {
@@ -650,9 +663,10 @@ export function EducationWorkspace() {
               }
             }}
           >
-            Meetings & invitations
+            <Video size={16} aria-hidden="true" /> Meetings & invitations
           </a>
           <div className="edu-selection-profile">
+            <i className="enterprise-avatar" aria-hidden="true">{(overview?.fullName || user?.fullName || user?.username || "").split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase()}</i>
             <strong>
               {overview?.fullName || user?.fullName || user?.username}
             </strong>
@@ -757,6 +771,15 @@ export function EducationWorkspace() {
                   </span>
                 </section>
               )}
+              {student && <ProfileCompletion
+                fullName={overview.fullName}
+                username={overview.username}
+                studentCode={overview.studentCode}
+                college={overview.collegeId}
+                onViewProfile={overview.domains.some(d => d.authorized)
+                  ? () => go("profile", overview.domains.find(d => d.authorized)!.code)
+                  : undefined}
+              />}
               {user?.role === "ROLE_COLLEGE_ADMIN" && (
                 <div className="edu-access-banner">
                   <div>

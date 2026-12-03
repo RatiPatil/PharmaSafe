@@ -181,6 +181,7 @@ it("supervisors inspect frozen series without authoring or query forms", async (
   );
 });
 it("manager submits feedback with the latest review token and due date", async () => {
+  const futureDueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   mocks.user.role = "ROLE_SAFETY_MANAGER";
   mocks.api.mockResolvedValue({ content: [], totalElements: 0, totalPages: 0 });
   render(
@@ -205,7 +206,7 @@ it("manager submits feedback with the latest review token and due date", async (
     target: { value: "Review the source evidence and chronology" },
   });
   fireEvent.change(screen.getByLabelText("Follow-up due date"), {
-    target: { value: "2026-12-01" },
+    target: { value: futureDueDate },
   });
   fireEvent.click(
     screen.getByRole("button", {
@@ -220,7 +221,7 @@ it("manager submits feedback with the latest review token and due date", async (
         expectedLatestReviewId: 0,
         outcome: "FOLLOW_UP_REQUIRED",
         comments: "Review the source evidence and chronology",
-        followUpDueDate: "2026-12-01",
+        followUpDueDate: futureDueDate,
       },
     ),
   );

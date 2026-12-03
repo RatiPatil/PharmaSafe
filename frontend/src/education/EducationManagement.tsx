@@ -1,3 +1,4 @@
+import { ProfileCompletion } from "./ProfileCompletion";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../config/api";
 import { AccessDialog } from "../workspaces/AccessDialog";
@@ -968,6 +969,8 @@ export function ProfileSettings({ settings }: { settings: boolean }) {
           <button disabled={w.busy}>Save workspace preferences</button>
         </form>
       ) : profile ? (
+        <>
+        {profile.studentCode && <ProfileCompletion fullName={String(profile.fullName || "")} username={String(profile.username || "")} studentCode={String(profile.studentCode)} college={String(profile.collegeName || profile.collegeId || "")} />}
         <dl className="edu-profile">
           {[
             "fullName",
@@ -1003,6 +1006,7 @@ export function ProfileSettings({ settings }: { settings: boolean }) {
               </div>
             ))}
         </dl>
+        </>
       ) : (
         <p role="status">Loading profile…</p>
       )}

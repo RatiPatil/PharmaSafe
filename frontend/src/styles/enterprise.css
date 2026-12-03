@@ -1,0 +1,906 @@
+/* Presentation only. Shared tokens and overrides leave routes, data and controls intact. */
+:root {
+  --health-navy: #163a5f;
+  --health-blue: #2878b5;
+  --health-teal: #16a6a1;
+  --health-bg: #f5f7fa;
+  --health-white: #fff;
+  --health-success: #239b68;
+  --health-warning: #e5a000;
+  --health-error: #d9534f;
+  --health-ink: #20394f;
+  --health-muted: #52677b;
+  --health-line: #dce5ee;
+  --health-soft: #edf4f9;
+  --health-shadow: 0 3px 14px #163a5f06;
+  --health-radius: 14px;
+  --health-motion: 180ms ease;
+  --color-navy: var(--health-navy);
+  --color-dark-navy: #102d49;
+  --color-primary-blue: var(--health-blue);
+  --color-primary-hover: #205e8f;
+  --color-page-bg: var(--health-bg);
+  --color-text-main: var(--health-ink);
+  --color-text-secondary: var(--health-muted);
+  --color-text-muted: #62778a;
+  --color-border: var(--health-line);
+  --argus-navy: var(--health-navy);
+  --argus-blue: var(--health-blue);
+  --argus-text: var(--health-ink);
+  --argus-border: var(--health-line);
+}
+#root :is(.ws-shell, .pa-site, .mt-app) {
+  color: var(--health-ink);
+  background-color: var(--health-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.55;
+}
+#root :is(.ws-shell, .pa-site, .mt-app) .lucide {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+#root :is(.ws-content, .mt-main) {
+  padding: clamp(18px, 2.2vw, 32px);
+}
+#root :is(.ws-content, .mt-main) h1 {
+  color: var(--health-navy);
+  letter-spacing: -0.6px;
+  font-size: clamp(25px, 2.3vw, 32px);
+  line-height: 1.25;
+}
+#root :is(.ws-content, .mt-main) h2 {
+  color: var(--health-navy);
+  font-size: 18px;
+  letter-spacing: -0.2px;
+}
+#root :is(.ws-eyebrow, .mt-eyebrow) {
+  color: #176f79;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+#root :is(.ws-content, .mt-main) p {
+  line-height: 1.65;
+}
+
+/* Sidebar: preserve the existing mobile drawer and all destinations. */
+#root .ws-sidebar {
+  background: var(--health-navy);
+  padding: 26px 18px 20px;
+  gap: 20px;
+}
+#root .ws-brand {
+  font-size: 25px;
+  letter-spacing: -0.7px;
+  color: white;
+}
+#root .ws-brand span {
+  color: #a7dadd;
+  letter-spacing: 2px;
+  margin-top: 8px;
+}
+#root .ws-sidebar nav {
+  gap: 5px;
+  padding-right: 4px;
+}
+#root .ws-sidebar nav :is(a, button) {
+  border-radius: 9px;
+  padding: 11px 12px;
+  color: #e0eaf4;
+  font-weight: 500;
+  font-size: 13px;
+  transition:
+    background var(--health-motion),
+    color var(--health-motion),
+    box-shadow var(--health-motion);
+}
+#root .ws-sidebar nav :is(a, button):hover {
+  background: #ffffff12;
+  color: white;
+}
+#root .ws-sidebar nav :is(a, button)[aria-current="page"] {
+  background: #255276;
+  color: white;
+  box-shadow: inset 3px 0 var(--health-teal);
+  font-weight: 650;
+}
+#root .ws-sidebar nav .lucide {
+  opacity: 0.9;
+  width: 18px;
+  height: 18px;
+}
+#root .ws-person {
+  border-top-color: #ffffff24;
+  padding-top: 18px;
+}
+#root .ws-person button {
+  color: #eef6ff;
+  background: #ffffff08;
+  border-color: #ffffff30;
+}
+#root .ws-person button:hover {
+  background: #ffffff16;
+}
+
+/* Existing header controls; no placeholder search or notification actions. */
+#root .ws-topbar {
+  border-bottom: 1px solid var(--health-line);
+  background: white;
+  gap: 14px;
+  padding: 15px 28px;
+  min-height: 76px;
+}
+#root .ws-topbar > span {
+  color: var(--health-muted);
+  font-weight: 550;
+}
+#root .ws-topbar > a {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  color: #215e87;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+#root .edu-selection-profile {
+  gap: 10px;
+}
+#root .edu-selection-profile strong {
+  color: var(--health-navy);
+  font-size: 13px;
+}
+#root .enterprise-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  min-width: 37px;
+  border: 1px solid #cfe2e5;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 750;
+  color: #176b70;
+  background: #edf7f7;
+}
+
+/* Cards and dashboards: quiet surfaces, consistent hierarchy, existing statistics. */
+#root :is(.ws-card, .mt-card, .mt-form-card, .pa-card) {
+  border: 1px solid var(--health-line);
+  border-radius: var(--health-radius);
+  box-shadow: var(--health-shadow);
+  background: white;
+}
+#root
+  :is(
+    .ws-metric,
+    .edu-metric,
+    .mt-stats > *,
+    .insight-kpis > *,
+    .role-stat-tiles > *
+  ) {
+  background: white;
+  border: 1px solid var(--health-line);
+  border-radius: 12px;
+  box-shadow: var(--health-shadow);
+  padding: 20px;
+}
+#root :is(.ws-metric, .edu-metric, .mt-stats > *) strong {
+  color: var(--health-navy);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.7px;
+}
+#root .ws-metric.warning strong {
+  color: #875a00;
+}
+#root
+  :is(
+    .edu-hero,
+    .ws-intake-hero,
+    .premium-welcome,
+    .ws-quality-banner,
+    .ws-audit-banner
+  ) {
+  background: #edf4f9;
+  border-color: #d5e4ef;
+}
+#root .premium-welcome {
+  background: var(--health-navy);
+  color: white;
+}
+#root .premium-welcome :is(h1, h2, p) {
+  color: white;
+}
+#root :is(.premium-chart, .role-stat-chart, .insight-chart) {
+  border-color: var(--health-line);
+  box-shadow: var(--health-shadow);
+  border-radius: 14px;
+}
+#root :is(.premium-bars, .insight-bars, .role-stat-bars) {
+  --chart-accent: var(--health-blue);
+}
+#root .edu-shell {
+  --edu-color: var(--health-blue);
+}
+#root .edu-accent-0 {
+  --edu-color: #2878b5;
+}
+#root .edu-accent-1 {
+  --edu-color: #526a96;
+}
+#root .edu-accent-2 {
+  --edu-color: #239b68;
+}
+#root .edu-accent-3 {
+  --edu-color: #ac7800;
+}
+#root .edu-accent-4 {
+  --edu-color: #376994;
+}
+#root .edu-accent-5 {
+  --edu-color: #168780;
+}
+#root .edu-accent-6 {
+  --edu-color: #596e8c;
+}
+#root .edu-domain-card {
+  border: 1px solid var(--health-line);
+  border-top: 3px solid var(--edu-color);
+  border-radius: 14px;
+  box-shadow: var(--health-shadow);
+  transition:
+    border-color var(--health-motion),
+    box-shadow var(--health-motion),
+    transform var(--health-motion);
+}
+#root .edu-domain-card:hover {
+  border-color: #b7d0de;
+  box-shadow: 0 7px 22px #163a5f0d;
+  transform: translateY(-2px);
+}
+#root .edu-domain-card h2 {
+  font-size: 19px;
+  line-height: 1.4;
+}
+#root .edu-domain-card > p {
+  font-size: 13px;
+  color: var(--health-muted);
+}
+#root .edu-domain-icon {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--edu-color) 10%, white);
+}
+#root .edu-card-stats {
+  border-top-color: var(--health-line);
+}
+#root .edu-card-stats strong {
+  color: var(--health-navy);
+}
+#root .edu-student-welcome {
+  background: #eaf3f8;
+  border-color: #d5e6ef;
+}
+#root .edu-student-emblem {
+  color: #1c7d85;
+  background: white;
+  border-color: #cee3e8;
+}
+#root .edu-access-banner {
+  border-color: #d2e6e5;
+  background: #eef8f7;
+  border-radius: 14px;
+}
+#root .edu-identity {
+  background: #ebf4f9;
+  color: #245779;
+  border: 1px solid #d5e5ee;
+}
+#root .edu-chart-row {
+  border-radius: 8px;
+}
+#root .edu-chart-row i {
+  background: #edf2f7;
+}
+#root .edu-chart-row b {
+  transition: width 220ms ease;
+}
+#root :is(.edu-progress, .ws-workload) progress {
+  accent-color: var(--health-blue);
+}
+
+/* Shared buttons, inputs and status feedback; preserve every handler and disabled state. */
+#root :is(.ws-shell, .mt-app) button {
+  border-radius: 9px;
+  border-color: #cfdce7;
+  color: var(--health-navy);
+  box-shadow: none;
+  transition:
+    background var(--health-motion),
+    border-color var(--health-motion),
+    box-shadow var(--health-motion);
+}
+#root :is(.ws-shell, .mt-app) button:not(:disabled):hover {
+  border-color: #9ebcd3;
+  background: #edf4f9;
+}
+#root :is(.ws-shell, .mt-app) button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+  box-shadow: none;
+}
+#root :is(.ws-shell .ws-primary, .mt-app .mt-primary) {
+  color: white;
+  background: var(--health-blue);
+  border-color: var(--health-blue);
+}
+#root :is(.ws-shell .ws-primary, .mt-app .mt-primary):not(:disabled):hover {
+  background: #205e8f;
+  border-color: #205e8f;
+  color: white;
+}
+#root .ws-sidebar nav button {
+  color: #e0eaf4;
+  border: 0;
+}
+#root .ws-sidebar nav button:hover {
+  background: #ffffff12;
+  color: white;
+}
+#root .ws-sidebar nav button[aria-current="page"] {
+  color: white;
+  background: #255276;
+}
+#root .ws-person button {
+  color: white;
+  border-color: #ffffff30;
+  background: #ffffff08;
+}
+#root .ws-person button:not(:disabled):hover {
+  color: white;
+  background: #ffffff16;
+  border-color: #ffffff55;
+}
+#root .mt-app .mt-danger {
+  background: #fff3f2;
+  color: #a63330;
+  border-color: #edc7c5;
+}
+#root
+  :is(.ws-shell, .mt-app, .pa-form)
+  :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  border: 1px solid #cbd9e5;
+  border-radius: 8px;
+  background: white;
+  color: var(--health-ink);
+  min-height: 42px;
+  box-shadow: none;
+  transition:
+    border-color var(--health-motion),
+    box-shadow var(--health-motion);
+}
+#root
+  :is(.ws-shell, .mt-app, .pa-form)
+  :is(input, select, textarea):not([type="checkbox"]):not(
+    [type="radio"]
+  ):focus {
+  border-color: var(--health-blue);
+  box-shadow: 0 0 0 3px #2878b518;
+}
+#root :is(.ws-shell, .mt-app, .pa-form) :is(input, select, textarea):disabled {
+  color: #5c6e7c;
+  background: #f1f4f7;
+}
+#root :is(.ws-shell, .mt-app, .pa-form) label {
+  color: var(--health-ink);
+  font-weight: 600;
+}
+#root :is(.ws-shell, .mt-app, .pa-form) input::placeholder,
+#root :is(.ws-shell, .mt-app, .pa-form) textarea::placeholder {
+  color: #687e90;
+  opacity: 1;
+}
+#root :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--health-blue);
+}
+#root input[type="file"]::file-selector-button {
+  border: 0;
+  border-right: 1px solid var(--health-line);
+  padding: 8px 12px;
+  margin: -4px 12px -4px -4px;
+  background: var(--health-soft);
+  color: var(--health-navy);
+  border-radius: 5px;
+  cursor: pointer;
+}
+#root
+  :is(
+    .ws-record-tabs button,
+    .role-access-header nav a,
+    .mt-header nav a
+  )[aria-selected="true"],
+#root .role-access-header nav a[aria-current="page"] {
+  background: var(--health-blue);
+  color: white;
+}
+#root .ws-badge {
+  border-radius: 6px;
+  background: #edf4fa;
+  color: #255f8b;
+  padding: 4px 9px;
+  font-weight: 650;
+  font-size: 11px;
+}
+#root :is(.status-approved, .mt-completed) {
+  background: #edf8f1;
+  color: #176442;
+}
+#root :is(.status-pending, .mt-scheduled) {
+  background: #fff7e2;
+  color: #795400;
+}
+#root
+  :is(.status-rejected, .status-suspended, .ws-badge.danger, .mt-cancelled) {
+  background: #fff0ef;
+  color: #a33330;
+}
+#root .mt-ongoing {
+  background: #e8f7f6;
+  color: #0c6966;
+}
+#root .ws-error,
+#root .mt-alert {
+  color: #9d302e;
+  background: #fff3f2;
+  border-color: #edc7c5;
+  border-left: 3px solid var(--health-error);
+  border-radius: 9px;
+}
+#root .ws-notice {
+  color: #176442;
+  background: #eef8f2;
+  border-color: #c9e6d5;
+  border-left: 3px solid var(--health-success);
+  border-radius: 9px;
+}
+#root .ws-empty {
+  border-color: #cfdeea;
+  background: #f8fafc;
+  padding: 30px 20px;
+}
+
+/* Wide records retain local horizontal scrolling; never clip columns or actions. */
+#root :is(.ws-table-wrap, .mt-table-scroll) {
+  border: 1px solid var(--health-line);
+  border-radius: 10px;
+  background: white;
+  overscroll-behavior-x: contain;
+}
+#root :is(.ws-shell, .mt-app) table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+#root :is(.ws-shell, .mt-app) th {
+  padding: 13px 14px;
+  background: #edf3f8;
+  color: #425e77;
+  font-size: 11px;
+  letter-spacing: 0.025em;
+  border-bottom: 1px solid var(--health-line);
+}
+#root :is(.ws-shell, .mt-app) td {
+  padding: 14px;
+  border-bottom-color: #e8eef4;
+  vertical-align: top;
+}
+#root :is(.ws-shell, .mt-app) tbody tr:hover {
+  background: #f3f8fc;
+}
+#root :is(.ws-shell, .mt-app) tbody tr:last-child td {
+  border-bottom: 0;
+}
+#root :is(.ws-row-actions, .ws-actions, .mt-pagination) button {
+  white-space: nowrap;
+}
+#root :is(.ws-actions, .mt-pagination) {
+  gap: 9px;
+}
+#root .edu-profile {
+  gap: 18px;
+}
+#root .edu-profile > div {
+  background: #f8fafc;
+  border: 1px solid #e1e9f1;
+  padding: 16px;
+  border-radius: 9px;
+}
+#root :is(.ws-profile-avatar, .edu-student-avatar) {
+  background: #eaf4f5;
+  color: #176e73;
+  border: 1px solid #cde3e5;
+}
+#root .edu-industry-workbench {
+  border-color: #d8e6ee;
+  background: #fbfcfe;
+  border-radius: 12px;
+  padding: 20px;
+}
+#root .edu-work-results {
+  background: #eef8f6;
+  border-color: #cce5de;
+}
+
+/* Public pages share the same palette without changing the existing login layout. */
+#root .pa-site {
+  --pa-ink: var(--health-navy);
+  --pa-muted: var(--health-muted);
+  --pa-line: var(--health-line);
+  --pa-accent: #176d78;
+}
+#root .pa-header {
+  border-bottom-color: var(--health-line);
+  background: white;
+}
+#root .pa-brand {
+  color: var(--health-navy);
+}
+#root .pa-brand > span {
+  background: #eef7f7;
+  color: #176e73;
+  border-color: #d6e8e8;
+  border-radius: 11px;
+}
+#root .pa-header nav a {
+  border-radius: 8px;
+}
+#root
+  :is(
+    .pa-primary-link,
+    .pa-site button[type="submit"],
+    .pa-header .pa-nav-login,
+    .login-submit
+  ) {
+  color: white;
+  background: var(--health-navy);
+  border-color: var(--health-navy);
+  box-shadow: 0 3px 8px #163a5f0d;
+}
+#root
+  :is(
+    .pa-primary-link,
+    .pa-site button[type="submit"],
+    .pa-header .pa-nav-login,
+    .login-submit
+  ):hover:not(:disabled) {
+  color: white;
+  background: #20567e;
+  border-color: #20567e;
+}
+#root .pa-header .pa-nav-register {
+  color: #225d72;
+  border-color: #cbdee6;
+}
+#root .ph-home-hero {
+  background: #edf4f8;
+  border-color: #d4e3eb;
+  border-radius: 20px;
+}
+#root .ph-home-copy h1 {
+  color: var(--health-navy);
+  letter-spacing: -1.6px;
+}
+#root .ph-home-copy h1 em {
+  color: #2878b5;
+}
+#root :is(.ph-home-description, .ph-home-lead, .pa-site .pa-page-intro p) {
+  color: var(--health-muted);
+}
+#root :is(.ph-kicker, .pa-eyebrow) {
+  color: #176d78;
+}
+#root :is(.ph-home-photo, .pa-workflow-art) {
+  box-shadow: none;
+}
+#root .ph-photo-label {
+  background: #163a5fe8;
+}
+#root :is(.ph-workflow, .ph-purpose, .ph-start) {
+  border-color: var(--health-line);
+}
+#root :is(.ph-workflow-steps > *, .ph-home-faq details) {
+  border-color: var(--health-line);
+  border-radius: 12px;
+  background: white;
+}
+#root .login-input-wrap {
+  border-color: #cbd9e5;
+  border-radius: 9px;
+  box-shadow: none;
+}
+#root .login-input-wrap:focus-within {
+  border-color: var(--health-blue);
+  box-shadow: 0 0 0 3px #2878b51a;
+}
+#root .login-input-wrap:has(input[aria-invalid="true"]) {
+  border-color: var(--health-error);
+}
+#root .login-type-tabs {
+  background: #edf3f7;
+  border-color: var(--health-line);
+  border-radius: 10px;
+}
+#root .login-type-tabs a {
+  border-radius: 7px;
+}
+#root .login-type-tabs a[aria-current="page"] {
+  color: var(--health-navy);
+  border-color: #d4e1ea;
+  box-shadow: 0 1px 5px #163a5f08;
+}
+#root :is(.login-heading h1, .pa-page-intro h1, .pa-card h2) {
+  color: var(--health-navy);
+}
+#root :is(.login-help, .pa-aside-note) {
+  border-color: var(--health-line);
+}
+#root :is(.login-help svg, .login-heading-icon) {
+  color: #2878b5;
+}
+#root .pa-footer {
+  color: #536d80;
+  border-top-color: var(--health-line);
+  background: white;
+}
+#root :is(.pa-receipt, .edu-registration-receipt) {
+  border-color: var(--health-line);
+}
+
+/* Dialog appearance only; existing open/close, focus and scroll behavior is retained. */
+#root dialog,
+.access-dialog {
+  border-color: var(--health-line);
+  border-radius: 16px;
+  box-shadow: 0 20px 70px #102d4933;
+}
+#root dialog::backdrop {
+  background: #102d4970;
+  backdrop-filter: blur(2px);
+}
+#root :is(.ws-shell, .pa-site, .mt-app) :focus-visible {
+  outline: 3px solid var(--health-blue);
+  outline-offset: 3px;
+}
+
+/* Basic account-field completeness. No recruitment or academic data is invented. */
+#root .profile-completion {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) minmax(220px, 0.75fr);
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+}
+#root .profile-completion-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+}
+#root .profile-completion-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 96px;
+  height: 96px;
+  transform: rotate(-90deg);
+}
+#root .profile-completion-track {
+  stroke: #e4edf3;
+}
+#root .profile-completion-fill {
+  stroke: #168780;
+  transition: stroke-dashoffset 220ms ease;
+}
+#root .profile-completion-ring strong {
+  color: var(--health-navy);
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+#root .profile-completion h2 {
+  margin: 0 0 5px;
+}
+#root .profile-completion p {
+  margin: 0 0 9px;
+  font-size: 12px;
+}
+#root .profile-completion-meter {
+  height: 6px;
+  background: #e4edf3;
+  border-radius: 99px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+#root .profile-completion-meter > span {
+  display: block;
+  height: 100%;
+  background: #168780;
+  border-radius: inherit;
+  transition: width 220ms ease;
+}
+#root .profile-completion ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+#root .profile-completion li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  min-width: 0;
+}
+#root .profile-completion li svg {
+  color: #176442;
+}
+#root .profile-completion li.is-missing svg {
+  color: #875a00;
+}
+#root .profile-completion .profile-completion-action {
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+@media (min-width: 761px) {
+  #root .edu-selection .ws-topbar {
+    max-width: 1320px;
+    background: white;
+    border: 1px solid var(--health-line);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+    margin: 0 auto;
+  }
+  #root .edu-selection .ws-content {
+    max-width: 1320px;
+  }
+}
+@media (max-width: 1100px) {
+  #root .profile-completion {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 20px;
+  }
+  #root .profile-completion ul {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #root .ws-topbar {
+    padding: 13px 20px;
+  }
+}
+@media (max-width: 760px) {
+  #root .ws-content,
+  #root .mt-main {
+    padding: 18px 16px;
+  }
+  #root .ws-topbar {
+    gap: 10px;
+    padding: 12px 16px;
+    min-height: 64px;
+  }
+  #root .ws-topbar > a {
+    font-size: 12px;
+  }
+  #root .edu-selection .ws-topbar {
+    border-bottom: 1px solid var(--health-line);
+  }
+  #root .ws-card {
+    padding: 18px;
+  }
+  #root .profile-completion {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px;
+  }
+  #root .profile-completion-ring,
+  #root .profile-completion-ring svg {
+    width: 76px;
+    height: 76px;
+  }
+  #root .profile-completion-ring strong {
+    font-size: 20px;
+  }
+  #root .profile-completion h2 {
+    font-size: 16px;
+  }
+  #root .profile-completion ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #root .enterprise-avatar {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+  }
+  #root .ws-shell :is(input, select, textarea),
+  #root .pa-form :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  #root .edu-domain-card:hover {
+    transform: none;
+  }
+}
+@media (max-width: 380px) {
+  #root .profile-completion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .profile-completion ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .edu-domain-card,
+  #root .profile-completion-fill,
+  #root .profile-completion-meter > span,
+  #root .edu-chart-row b {
+    transition: none;
+    transform: none;
+  }
+}
+body.edu-reduced-motion #root .profile-completion-fill,
+body.edu-reduced-motion #root .profile-completion-meter > span {
+  transition: none;
+}
+body.edu-compact #root .edu-shell :is(td, th) {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+/* The login uses one focus boundary around the icon/input group. */
+#root .login-input-wrap input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .edu-domain-card:hover {
+    transform: none;
+  }
+}
+body.edu-reduced-motion #root .edu-domain-card:hover {
+  transform: none;
+}
+body.edu-reduced-motion #root :is(.edu-domain-card, button, .edu-chart-row b) {
+  transition: none;
+}
+/* Public content cards need comfortable insets when displayed as surfaces. */
+#root .ph-workflow-steps { gap: 24px; }
+#root .ph-workflow-steps li { padding: 22px; border: 1px solid var(--health-line); }
+#root .ph-purpose { background: var(--health-navy); }
+#root .ph-purpose .ph-kicker { color: #a0ded8; }
+#root .ph-home-faq details { padding: 0 20px; border: 1px solid var(--health-line); margin-bottom: 10px; }
+#root :is(.public-login, .public-recovery) { background: var(--health-bg); }
+#root .login-panel { border-color: var(--health-line); border-radius: 18px; box-shadow: 0 10px 40px #163a5f0d; }
+#root .ph-home-copy, #root .login-form-container { animation-duration: 220ms; }
+#root .access-dialog[open] { animation: health-dialog-enter 180ms ease-out; }
+@keyframes health-dialog-enter { from { opacity: .7; } to { opacity: 1; } }
+/* Inverse surfaces keep their own hover contrast above generic button styles. */
+#root .ws-sidebar nav :is(a, button):not(:disabled):hover { background: #ffffff12; color: white; border-color: #ffffff30; }
+#root .ws-sidebar nav button[aria-current="page"]:not(:disabled):hover { background: #255276; color: white; }
+#root .premium-welcome h2 { color: white; font-size: clamp(23px, 2.1vw, 30px); }
+#root .premium-welcome h2 > span { color: #a0ded8; }
+#root .premium-welcome .premium-welcome-actions > span { color: #d2e5f1; }
+#root .premium-welcome .premium-welcome-actions button { background: #ffffff0d; color: white; border-color: #ffffff70; }
+#root .premium-welcome .premium-welcome-actions button:not(:disabled):hover { background: #ffffff20; color: white; border-color: #ffffffa0; }
+#root .profile-completion .profile-completion-action { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; }
+#root .edu-selection-profile { display: grid; grid-template-columns: 37px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 2px; min-width: 0; max-width: 480px; }
+#root .edu-selection-profile > .enterprise-avatar { grid-column: 1; grid-row: 1 / span 2; }
+#root .edu-selection-profile > strong { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+#root .edu-selection-profile > span { grid-column: 2; grid-row: 2; font-size: 11px; min-width: 0; overflow-wrap: anywhere; }
+#root .edu-selection-profile > button { grid-column: 3; grid-row: 1 / span 2; }
+@media (max-width: 760px) {
+  #root .edu-selection-profile { grid-template-columns: 32px minmax(0, 1fr) auto; max-width: none; width: 100%; justify-content: normal; }
+}
+/* Keep focused or scrolled-to controls clear of the existing sticky header. */
+html:has(.ws-shell) { scroll-padding-top: 104px; }
+#root .ws-content :is(button, input, select, textarea, a[href]) { scroll-margin-top: 104px; scroll-margin-bottom: 24px; }
+@media (max-width: 760px) {
+  html:has(.edu-shell) { scroll-padding-top: 190px; }
+  #root .edu-shell .ws-content :is(button, input, select, textarea, a[href]) { scroll-margin-top: 190px; }
+}
