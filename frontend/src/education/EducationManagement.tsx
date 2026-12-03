@@ -1,4 +1,4 @@
-import { ProfileCompletion } from "./ProfileCompletion";
+import { StudentProfileDetails, StudentProfileSummary } from "./StudentProfileDetails";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../config/api";
 import { AccessDialog } from "../workspaces/AccessDialog";
@@ -377,6 +377,7 @@ export function StudentTools({
           </select>
         </label>
       </div>
+      {selected && !adding && <StudentProfileSummary student={selected} />}
       {(adding || selected) && (
         <form
           className="ws-form"
@@ -969,44 +970,7 @@ export function ProfileSettings({ settings }: { settings: boolean }) {
           <button disabled={w.busy}>Save workspace preferences</button>
         </form>
       ) : profile ? (
-        <>
-        {profile.studentCode && <ProfileCompletion fullName={String(profile.fullName || "")} username={String(profile.username || "")} studentCode={String(profile.studentCode)} college={String(profile.collegeName || profile.collegeId || "")} />}
-        <dl className="edu-profile">
-          {[
-            "fullName",
-            "username",
-            "email",
-            "studentCode",
-            "collegeName",
-            "college",
-            "role",
-          ]
-            .filter((k) => profile[k])
-            .map((k) => (
-              <div key={k}>
-                <dt>
-                  {k === "studentCode"
-                    ? "Student ID"
-                    : k === "collegeName"
-                      ? "College"
-                      : k.replace(/([A-Z])/g, " $1")}
-                </dt>
-                <dd>
-                  {k === "role"
-                    ? (
-                        {
-                          ROLE_ADMIN: "Super Admin",
-                          ROLE_DOMAIN_ADMIN: "Domain Admin",
-                          ROLE_COLLEGE_ADMIN: "College Administration",
-                          ROLE_STUDENT: "Student",
-                        } as Record<string, string>
-                      )[String(profile[k])] || "Administrator"
-                    : String(profile[k])}
-                </dd>
-              </div>
-            ))}
-        </dl>
-        </>
+        <StudentProfileDetails profile={profile} />
       ) : (
         <p role="status">Loading profile…</p>
       )}

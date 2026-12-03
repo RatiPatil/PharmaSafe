@@ -1,3 +1,4 @@
+import { AccountMenu } from "../components/WorkspaceChrome";
 import { useEffect, useRef, useState } from "react";
 import {
   Video,
@@ -349,8 +350,7 @@ export function MeetingWorkspace() {
           </a>
         </nav>
         <div className="mt-person">
-          <strong>{user?.fullName || user?.username}</strong>
-          <small>{label(user?.role || "")}</small>
+          <AccountMenu name={user?.fullName} username={user?.username} role={label(user?.role || "")} />
         </div>
         <button onClick={() => void logout()}>Sign out</button>
       </header>

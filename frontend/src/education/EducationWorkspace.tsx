@@ -1,3 +1,4 @@
+import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GraduationCap,
@@ -5,7 +6,7 @@ import {
   Clock,
   UserRound,
   Settings,
-  Video,
+  Bell,
   Building2,
   ClipboardList,
   Stethoscope,
@@ -50,7 +51,7 @@ import type {
 } from "./types";
 import "../components/RoleWorkspace.css";
 import "./education.css";
-import { ProfileCompletion } from "./ProfileCompletion";
+import { BasicProfileMeter, ProfileCompletion } from "./ProfileCompletion";
 const icons = [
   ClipboardList,
   Stethoscope,
@@ -527,6 +528,7 @@ export function EducationWorkspace() {
               </>
             )}
           </p>
+          <SidebarMode />
           <nav aria-label="College workspace navigation">
             <button
               onClick={() => go("home")}
@@ -663,20 +665,13 @@ export function EducationWorkspace() {
               }
             }}
           >
-            <Video size={16} aria-hidden="true" /> Meetings & invitations
+            <Bell size={16} aria-hidden="true" /> Meetings & invitations
           </a>
           <div className="edu-selection-profile">
-            <i className="enterprise-avatar" aria-hidden="true">{(overview?.fullName || user?.fullName || user?.username || "").split(/\s+/).slice(0, 2).map(s => s[0]).join("").toUpperCase()}</i>
-            <strong>
-              {overview?.fullName || user?.fullName || user?.username}
-            </strong>
-            <span>
-              @{user?.username}
-              {overview?.collegeId
-                ? " · " +
-                  colleges.find((c) => c.id === overview.collegeId)?.name
-                : ""}
-            </span>
+            <AccountMenu name={overview?.fullName || user?.fullName} username={user?.username} role={user?.role} college={colleges.find(c => c.id === overview?.collegeId)?.name}
+              onViewProfile={user?.role !== "ROLE_DOMAIN_ADMIN" && overview?.domains.some(d => d.authorized)
+                ? () => go("profile", route.domain || overview.domains.find(d => d.authorized)!.code)
+                : undefined} />
             <button
               onClick={() => {
                 if (leave()) void logout();
@@ -750,6 +745,7 @@ export function EducationWorkspace() {
                   <BookOpenCheck size={64} />
                 </section>
               )}
+              {student && <div className="enterprise-student-home-hero">
               {student && (
                 <section
                   className="edu-student-welcome"
@@ -780,6 +776,7 @@ export function EducationWorkspace() {
                   ? () => go("profile", overview.domains.find(d => d.authorized)!.code)
                   : undefined}
               />}
+              </div>}
               {user?.role === "ROLE_COLLEGE_ADMIN" && (
                 <div className="edu-access-banner">
                   <div>
@@ -867,6 +864,7 @@ export function EducationWorkspace() {
                                 : "Outside your assigned domain"}
                         </p>
                       )}
+                      {d.stats && <progress className="enterprise-domain-progress" value={d.stats.averageProgress} max={100} aria-label={`${d.name} assignment progress`} />}
                       <button
                         disabled={!d.authorized}
                         onClick={() => go("dashboard", d.code)}
@@ -1070,7 +1068,7 @@ export function EducationWorkspace() {
                         className={`edu-metric edu-accent-${i}`}
                         key={label}
                       >
-                        <span>{label}</span>
+                        <span className="enterprise-metric-caption"><span className="enterprise-metric-icon" aria-hidden="true">{(() => { const Icon = icons[i % icons.length]; return <Icon size={20}/>; })()}</span>{label}</span>
                         <strong>{value}</strong>
                         <small>From authorized persisted work</small>
                       </article>
@@ -1195,12 +1193,13 @@ export function EducationWorkspace() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Student</th>
-                          <th>ID / college</th>
-                          <th>Account status</th>
-                          <th>Selected domains</th>
-                          <th>Progress</th>
-                          <th>Work</th>
+                          <th scope="col">Student</th>
+                          <th scope="col">Basic profile</th>
+                          <th scope="col">ID / college</th>
+                          <th scope="col">Account status</th>
+                          <th scope="col">Selected domains</th>
+                          <th scope="col">Progress</th>
+                          <th scope="col">Work</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1211,6 +1210,7 @@ export function EducationWorkspace() {
                               <small>@{s.username}</small>
                               <small>{s.email}</small>
                             </td>
+                            <td><BasicProfileMeter fullName={s.fullName} username={s.username} studentCode={s.studentCode} college={s.collegeName || s.collegeId} /></td>
                             <td>
                               {s.studentCode}
                               <small>{s.collegeName}</small>

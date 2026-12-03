@@ -1,3 +1,4 @@
+import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
 import { MedicalIntakeWorkspace } from "./MedicalIntakeWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -823,7 +824,8 @@ export function MedicalTeamWorkspace() {
               ? `${selectedTeam.teamCode} · ${selectedTeam.name}`
               : "Team work & evidence"}
         </p>
-        <nav aria-label="Medical Review team navigation">
+        <SidebarMode />
+          <nav aria-label="Medical Review team navigation">
           {tabItems
             .filter((item) => item.id !== "teams" || level === "ADMIN")
             .filter(
@@ -832,6 +834,7 @@ export function MedicalTeamWorkspace() {
             .map(({ id, label, Icon }) => (
               <button
                 key={id}
+                title={level === "EMPLOYEE" && id === "work" ? "My work & PDFs" : label}
                 aria-current={tab === id ? "page" : undefined}
                 onClick={() => navigate(id)}
               >
@@ -850,6 +853,7 @@ export function MedicalTeamWorkspace() {
         {user?.role !== "ROLE_MEDICAL_TEAM_LEAD" && (
           <a
             className="cp-sidebar-link"
+            title="Main workspace"
             href={home}
             onClick={(e) => {
               if (
@@ -921,6 +925,7 @@ export function MedicalTeamWorkspace() {
           >
             <RefreshCw size={15} /> Refresh team data
           </button>
+          <AccountMenu compact name={user?.fullName} username={user?.username} role={user?.role} />
         </header>
         <main className="ws-content">
           <div className="ws-heading">

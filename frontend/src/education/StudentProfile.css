@@ -1,0 +1,342 @@
+#root .profile-completion {
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 22px;
+  border-top: 3px solid #2878b5;
+}
+#root .profile-completion-groups {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--health-line);
+}
+#root .profile-completion-groups > section {
+  padding: 16px;
+  border: 1px solid var(--health-line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+#root .profile-completion-groups h3 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--health-navy);
+}
+#root .profile-completion .profile-completion-groups ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#root .enterprise-profile-meter {
+  min-width: 150px;
+  max-width: 260px;
+}
+#root .enterprise-profile-meter > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+#root .enterprise-profile-meter strong {
+  font-size: 14px;
+  color: var(--health-navy);
+  font-variant-numeric: tabular-nums;
+}
+#root .enterprise-profile-meter span {
+  font-size: 10px;
+  color: var(--health-muted);
+  white-space: nowrap;
+}
+#root .enterprise-profile-meter progress,
+#root .enterprise-domain-progress {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 10px;
+  accent-color: #168780;
+  display: block;
+  overflow: hidden;
+}
+#root .enterprise-profile-meter progress::-webkit-progress-bar,
+#root .enterprise-domain-progress::-webkit-progress-bar {
+  background: #e6eef4;
+  border-radius: 10px;
+}
+#root .enterprise-profile-meter progress::-webkit-progress-value,
+#root .enterprise-domain-progress::-webkit-progress-value {
+  background: #168780;
+  border-radius: 10px;
+}
+#root .enterprise-profile-meter progress::-moz-progress-bar,
+#root .enterprise-domain-progress::-moz-progress-bar {
+  background: #168780;
+  border-radius: 10px;
+}
+#root .enterprise-missing-details {
+  color: #875a00;
+  font-size: 12px;
+}
+#root .enterprise-profile-meter .enterprise-missing-details {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+}
+#root .enterprise-profile-page {
+  display: grid;
+  gap: 22px;
+}
+#root .enterprise-profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 25px;
+  background: #edf5f9;
+  border: 1px solid #d5e5ee;
+  border-radius: 14px;
+}
+#root .enterprise-profile-hero > i,
+#root .enterprise-profile-person > i {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  font-style: normal;
+  font-size: 22px;
+  font-weight: 700;
+  background: white;
+  border: 1px solid #cfe2e7;
+  color: #176e73;
+  flex-shrink: 0;
+}
+#root .enterprise-profile-hero > div {
+  flex: 1;
+  min-width: 170px;
+}
+#root .enterprise-profile-hero h3 {
+  font-size: 23px;
+  margin: 5px 0 8px;
+  overflow-wrap: anywhere;
+}
+#root .enterprise-profile-hero p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#root .enterprise-profile-hero > .ws-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  background: white;
+  border: 1px solid #cfe1eb;
+}
+#root .enterprise-profile-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+#root .enterprise-profile-section {
+  padding: 22px;
+  border: 1px solid var(--health-line);
+  border-radius: 12px;
+  background: white;
+  min-width: 0;
+}
+#root .enterprise-profile-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+  color: var(--health-navy);
+  font-size: 16px;
+}
+#root .enterprise-profile-section .edu-profile {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+}
+#root .enterprise-profile-section .edu-profile > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1.3fr);
+  gap: 18px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #e8eef4;
+  border-radius: 0;
+  padding: 14px 0;
+}
+#root .enterprise-profile-section .edu-profile > div:last-child {
+  border-bottom: 0;
+}
+#root .enterprise-profile-section .edu-profile dt {
+  text-transform: none;
+  font-size: 12px;
+  color: var(--health-muted);
+}
+#root .enterprise-profile-section .edu-profile dd {
+  font-size: 13px;
+  font-weight: 550;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#root .enterprise-profile-domains {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#root .enterprise-profile-domains > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--health-line);
+  border-radius: 9px;
+}
+#root .enterprise-profile-domains strong {
+  font-size: 12px;
+}
+#root .enterprise-profile-guidance {
+  padding: 16px;
+  background: #f5f8fb;
+  border-left: 3px solid #2878b5;
+  border-radius: 6px;
+  font-size: 12px;
+  margin: 0;
+}
+#root .enterprise-student-summary {
+  padding: 18px;
+  border: 1px solid #d2e4ec;
+  border-radius: 12px;
+  background: #f3f8fb;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 0.5fr);
+  gap: 14px;
+  margin: 18px 0;
+}
+#root .enterprise-profile-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+#root .enterprise-profile-person > i {
+  width: 43px;
+  height: 43px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+#root .enterprise-profile-person > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+#root .enterprise-profile-person span {
+  font-size: 11px;
+  color: var(--health-muted);
+  overflow-wrap: anywhere;
+}
+#root .enterprise-student-summary > p {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: 12px;
+}
+#root .enterprise-metric-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--health-muted);
+}
+#root .enterprise-metric-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #edf4fa;
+  color: var(--health-blue);
+}
+#root .ws-badge[data-status="APPROVED"],
+#root .ws-badge[data-status="COMPLETED"] {
+  color: #176442;
+  background: #e9f7ef;
+}
+#root .ws-badge[data-status="PENDING"],
+#root .ws-badge[data-status="SUBMITTED"] {
+  color: #795400;
+  background: #fff6dd;
+}
+#root .ws-badge[data-status="REJECTED"],
+#root .ws-badge[data-status="RETURNED"] {
+  color: #a33330;
+  background: #fff0ef;
+}
+#root .ws-form > button:not([type="button"]) {
+  background: var(--health-blue);
+  color: white;
+  border-color: var(--health-blue);
+}
+#root .ws-form > button:not([type="button"]):hover:not(:disabled) {
+  background: #205e8f;
+  color: white;
+  border-color: #205e8f;
+}
+@media (max-width: 900px) {
+  #root .enterprise-profile-sections {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  #root .profile-completion {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 15px;
+  }
+  #root .profile-completion-groups {
+    grid-template-columns: 1fr;
+  }
+  #root .profile-completion .profile-completion-groups ul {
+    grid-template-columns: 1fr;
+  }
+  #root .enterprise-profile-hero {
+    padding: 18px;
+    gap: 13px;
+  }
+  #root .enterprise-profile-hero h3 {
+    font-size: 20px;
+  }
+  #root .enterprise-profile-domains {
+    grid-template-columns: 1fr;
+  }
+  #root .enterprise-profile-section {
+    padding: 17px;
+  }
+  #root .enterprise-profile-section .edu-profile > div {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  #root .enterprise-student-summary {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 380px) {
+  #root .profile-completion {
+    grid-template-columns: 1fr;
+  }
+}
+#root .enterprise-student-home-hero { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 22px; margin-bottom: 24px; align-items: stretch; }
+#root .enterprise-student-home-hero > * { margin: 0; min-width: 0; }
+#root .enterprise-student-home-hero .edu-student-welcome { padding: 28px; display: flex; flex-direction: column-reverse; align-items: flex-start; justify-content: space-between; gap: 20px; }
+#root .enterprise-student-home-hero .edu-student-emblem { width: 58px; height: 58px; border-radius: 14px; }
+#root .enterprise-student-home-hero .profile-completion { padding: 22px; }
+#root .enterprise-student-home-hero .profile-completion-groups { gap: 10px; padding-top: 14px; }
+#root .enterprise-student-home-hero .profile-completion-groups > section { padding: 12px; }
+@media (max-width: 1100px) { #root .enterprise-student-home-hero { grid-template-columns: 1fr; } }

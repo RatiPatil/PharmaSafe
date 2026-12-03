@@ -66,3 +66,10 @@ it("updates the display when existing profile props change", () => {
     screen.getByRole("img", { name: "100% of basic account details present" }),
   ).toBeInTheDocument();
 });
+
+it('separates personal and college details without inventing additional profile fields',()=>{
+ render(<ProfileCompletion fullName="Student One" username="student.one" />);
+ expect(screen.getByRole('heading',{name:'Personal information'})).toBeInTheDocument();
+ expect(screen.getByRole('heading',{name:'College connection'})).toBeInTheDocument();
+ expect(screen.getByText('Student ID · Missing')).toBeInTheDocument();
+});
