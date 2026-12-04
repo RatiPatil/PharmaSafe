@@ -1,3 +1,4 @@
+import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest, downloadPdf } from "../config/api";
 import type {
@@ -84,6 +85,8 @@ export function MedicalTaskDetail({
   onUpdated: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const {read,pending:pendingReads}=useWorkspaceReads();
+
   const [data, setData] = useState<Detail | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -112,12 +115,7 @@ export function MedicalTaskDetail({
   }, [id]);
   useEffect(() => {
     const c = new AbortController();
-    apiRequest<Detail>(
-      `/api/medical-teams/work/${id}?page=${page}`,
-      "GET",
-      undefined,
-      c.signal,
-    )
+    read<Detail>(`/api/medical-teams/work/${id}?page=${page}`,c.signal)
       .then((d) => {
         if (c.signal.aborted) return;
         setData(d);
@@ -132,14 +130,14 @@ export function MedicalTaskDetail({
         if (!c.signal.aborted) setError(e.message);
       });
     return () => c.abort();
-  }, [id, reload, page]);
+  }, [id, reload, page, read]);
   useEffect(() => {
     const poll = setInterval(() => {
-      if (!dirtyRef.current && !busy && document.visibilityState === "visible")
+      if (pendingReads.current===0 && !dirtyRef.current && !busy && document.visibilityState === "visible")
         setReload((v) => v + 1);
     }, 15000);
     return () => clearInterval(poll);
-  }, [busy]);
+  }, [busy,pendingReads]);
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => {
       if (dirtyRef.current) {

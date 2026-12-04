@@ -21,6 +21,21 @@ module.exports=async function({browser,origin,admin,password,qaDirectory}){
  for(const d of catalog.domains)await open(domainAdmin,d.name);
  const one=await register('college.student.one',alpha,true),two=await register('college.student.two',beta,false);if(one===two)throw Error('Duplicate Student IDs');
  const student=await login(one),otherStudent=await login(two);if(await student.locator('.edu-domain-card button:enabled').count())throw Error('Pending students must not access domain work');
+ // A server response slower than the 15-second polling interval must finish once.
+ let slowReads=0,releaseSlow;
+ const slowGate=new Promise(resolve=>{releaseSlow=resolve;});
+ await student.route('**/api/education/overview?*',async route=>{slowReads++;await slowGate;await route.continue();});
+ try{
+   await student.reload({waitUntil:'domcontentloaded'});
+   await student.getByText('Loading your authorized college workspace…',{exact:true}).waitFor();
+   await student.waitForTimeout(500);
+   const initialReads=slowReads; // React development StrictMode may abort/restart its initial mount.
+   await student.waitForTimeout(16000);
+   if(initialReads<1||slowReads!==initialReads)throw Error('Slow overview was restarted by polling: '+initialReads+' -> '+slowReads);
+ }finally{releaseSlow();}
+ await student.locator('.edu-domain-card').last().waitFor();
+ await student.unroute('**/api/education/overview?*');
+ console.log('PASS overview response held beyond polling interval completes without polling restarts and renders real domain cards');
  // Pending domain approval must not block self-service education/career information.
  await student.getByRole('button',{name:'Update profile',exact:true}).click();
  await student.getByRole('heading',{name:'Update education & career details',exact:true}).waitFor();
@@ -57,6 +72,20 @@ module.exports=async function({browser,origin,admin,password,qaDirectory}){
  await student.setViewportSize({width:1440,height:1000});await open(student,'Case Processor');
  await student.getByLabel('Work status filter',{exact:true}).selectOption('IN_PROGRESS');
  await nav(student,'Profile').click();await student.getByRole('heading',{name:'My profile',exact:true}).waitFor();if(await student.getByLabel('Work status filter',{exact:true}).count())throw Error('Profile must not show work filters');
+ // Navigation must scroll independently of the student identity/footer on short screens.
+ for(const [width,height] of [[1440,650],[1024,600],[390,700],[320,568]]){
+   await student.setViewportSize({width,height});
+   if(width<=760)await student.getByRole('button',{name:'Toggle college navigation',exact:true}).click();
+   const overlap=await student.locator('#education-navigation').evaluate(sidebar=>{
+     const nav=sidebar.querySelector('nav').getBoundingClientRect(),footer=sidebar.querySelector('.ws-person').getBoundingClientRect();
+     return nav.bottom>footer.top+1 || footer.bottom>innerHeight+1;
+   });
+   if(overlap)throw Error('Student navigation overlaps identity/footer at '+width+'x'+height);
+   await student.screenshot({path:path.join(qaDirectory,'screens','student-sidebar-'+width+'x'+height+'.png'),fullPage:true});
+   if(width<=760)await student.getByRole('button',{name:'Close college navigation',exact:true}).click({position:{x:width-8,y:height/2}});
+ }
+ await student.setViewportSize({width:1440,height:1000});
+ console.log('PASS student sidebar navigation and identity footer remain separate at four desktop/mobile/short viewport sizes');
  await nav(student,'Settings').click();await student.getByRole('heading',{name:'Workspace settings',exact:true}).waitFor();if(await student.getByLabel('Work status filter',{exact:true}).count())throw Error('Settings must not show work filters');
  await nav(student,'My assigned work').click();if(await student.getByLabel('Work status filter',{exact:true}).inputValue()!=='IN_PROGRESS')throw Error('Related data filters were lost');await student.getByRole('button',{name:'Clear workspace filters',exact:true}).click();
  await nav(student,'All seven domains').click();await student.locator('.edu-domain-card').last().waitFor();

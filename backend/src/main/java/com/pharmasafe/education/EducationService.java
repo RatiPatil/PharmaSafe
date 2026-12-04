@@ -708,24 +708,113 @@ public class EducationService {
         overdue);
   }
 
+  // Aggregate all seven cards together instead of repeating four queries per domain.
+  private Map<String, Map<String, Object>> overviewStats(Actor a, Filter f) {
+    var parameters = new HashMap<String, Object>();
+    String w =
+        where(a, new Filter(f.collegeId, null, f.studentCode, f.status), "t", parameters, true);
+    parameters.put("now", Instant.now());
+    var query =
+        em.createQuery(
+            "select t.domain,t.status,count(t),sum(t.progress),sum(case when t.dueAt<:now and"
+                + " t.status<>'COMPLETED' then 1 else 0 end) from EduTask t"
+                + w
+                + " group by t.domain,t.status",
+            Object[].class);
+    parameters.forEach(query::setParameter);
+    var rows = query.getResultList();
+    var ep = new HashMap<String, Object>();
+    var conditions = new ArrayList<String>();
+    Long ec = a.college == null ? f.collegeId : a.college;
+    if (ec != null) {
+      conditions.add("s.college.id=:college");
+      ep.put("college", ec);
+    }
+    if (a.student != null) {
+      conditions.add("s.id=:student");
+      ep.put("student", a.student);
+    }
+    if (a.domain != null) {
+      conditions.add("m.domain=:domain");
+      ep.put("domain", a.domain);
+    }
+    if (f.studentCode != null && !f.studentCode.isBlank()) {
+      conditions.add("s.studentCode=:code");
+      ep.put("code", f.studentCode.trim().toUpperCase(Locale.ROOT));
+    }
+    var enrollment =
+        em.createQuery(
+            "select m.domain,count(distinct s.id) from EduMembership m join m.student s"
+                + (conditions.isEmpty() ? "" : " where " + String.join(" and ", conditions))
+                + " group by m.domain",
+            Object[].class);
+    ep.forEach(enrollment::setParameter);
+    var studentCounts = new HashMap<String, Long>();
+    for (var r : enrollment.getResultList()) studentCounts.put((String) r[0], (Long) r[1]);
+    var cp = new HashMap<String, Object>();
+    if (ec == null && f.studentCode != null && !f.studentCode.isBlank())
+      ec = studentByCode(f.studentCode).college.id;
+    if (ec != null) cp.put("college", ec);
+    long colleges =
+        count("select count(c) from EduCollege c" + (ec == null ? "" : " where c.id=:college"), cp);
+    var result = new HashMap<String, Map<String, Object>>();
+    for (var d : domains.all) {
+      var counts = new LinkedHashMap<String, Long>();
+      for (String status :
+          List.of("NOT_STARTED", "IN_PROGRESS", "SUBMITTED", "RETURNED", "COMPLETED"))
+        counts.put(status, 0L);
+      long total = 0, progress = 0, overdue = 0;
+      for (var r : rows)
+        if (d.code().equals(r[0])) {
+          long n = ((Number) r[2]).longValue();
+          counts.put((String) r[1], n);
+          total += n;
+          progress += ((Number) r[3]).longValue();
+          overdue += ((Number) r[4]).longValue();
+        }
+      result.put(
+          d.code(),
+          Map.of(
+              "students",
+              studentCounts.getOrDefault(d.code(), 0L),
+              "colleges",
+              colleges,
+              "total",
+              total,
+              "statusCounts",
+              counts,
+              "averageProgress",
+              total == 0 ? 0 : Math.round((double) progress / total),
+              "overdue",
+              overdue));
+    }
+    return result;
+  }
+
   public Map<String, Object> overview(String name, Filter f) {
     var a = actor(name);
     if (f.collegeId != null) college(a, f.collegeId);
     if (f.domain != null && !f.domain.isBlank()) domain(a, f.domain);
     if (f.studentCode != null && !f.studentCode.isBlank()) scope(a, f, false);
+    var memberships = new HashMap<String, String>();
+    if (student(a))
+      for (var m :
+          list(
+              "select m from EduMembership m where m.student.id=:s",
+              EduMembership.class,
+              Map.of("s", a.student),
+              0,
+              7)) memberships.put(m.domain, m.status);
+    var summaries =
+        student(a) && !memberships.containsValue("APPROVED")
+            ? Map.<String, Map<String, Object>>of()
+            : overviewStats(a, f);
     var cards = new ArrayList<Map<String, Object>>();
     for (var d : domains.all) {
       boolean allowed = a.domain == null || a.domain.equals(d.code());
       String status = allowed ? "AUTHORIZED" : "OUTSIDE_SCOPE";
       if (student(a)) {
-        var m =
-            list(
-                "select m from EduMembership m where m.student.id=:s and m.domain=:d",
-                EduMembership.class,
-                Map.of("s", a.student, "d", d.code()),
-                0,
-                1);
-        status = m.isEmpty() ? "NOT_SELECTED" : m.get(0).status;
+        status = memberships.getOrDefault(d.code(), "NOT_SELECTED");
         allowed = status.equals("APPROVED");
       }
       var v = new LinkedHashMap<String, Object>();
@@ -734,9 +823,7 @@ public class EducationService {
       v.put("description", d.description());
       v.put("authorized", allowed);
       v.put("status", status);
-      v.put(
-          "stats",
-          allowed ? stats(a, new Filter(f.collegeId, d.code(), f.studentCode, f.status)) : null);
+      v.put("stats", allowed ? summaries.get(d.code()) : null);
       cards.add(v);
     }
     var v = new LinkedHashMap<String, Object>();

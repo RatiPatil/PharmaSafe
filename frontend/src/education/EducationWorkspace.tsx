@@ -1,3 +1,4 @@
+import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { CareerCompletion, type CareerProfile } from "./StudentCareerProfile";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,7 +25,7 @@ import {
   BookOpenCheck,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { apiRequest, downloadPdf } from "../config/api";
+import { ApiError, apiRequest, downloadPdf } from "../config/api";
 import { AccessDialog } from "../workspaces/AccessDialog";
 import { dateTime } from "../workspaces/model";
 import { EducationReports } from "./EducationReports";
@@ -148,6 +149,8 @@ export function EducationWorkspace() {
     [page, setPage] = useState(0),
     [selected, setSelected] = useState<number | null>(null),
     [refresh, setRefresh] = useState(0),
+    [poll, setPoll] = useState(0),
+    [showSectionLoading, setShowSectionLoading] = useState(false),
     [loading, setLoading] = useState(true),
     [sectionLoading, setSectionLoading] = useState(false),
     [busy, setBusy] = useState(false),
@@ -168,6 +171,9 @@ export function EducationWorkspace() {
     prior = useRef(window.location.hash),
     main = useRef<HTMLElement>(null);
   dirtyRef.current = dirty;
+  const {read,pending:pendingReads}=useWorkspaceReads();
+  const loadedSection=useRef("");
+  const loadedOverviewQuery=useRef<string|null>(null);
   const root = user?.role === "ROLE_ADMIN",
     student = user?.role === "ROLE_STUDENT",
     manager =
@@ -289,10 +295,10 @@ export function EducationWorkspace() {
   }, [user?.role]);
   useEffect(() => {
     const tick = setInterval(() => {
-      if (!dirtyRef.current && document.visibilityState === "visible") reload();
+      if (!dirtyRef.current && pendingReads.current === 0 && document.visibilityState === "visible" && !["profile","settings","reports"].includes(route.section)) setPoll(v=>v+1);
     }, 15000);
     return () => clearInterval(tick);
-  }, [reload]);
+  }, [pendingReads, route.section]);
   useEffect(() => {
     if (route.section !== "assign") return;
     const changed = Object.entries(assignment).some(
@@ -319,40 +325,25 @@ export function EducationWorkspace() {
     },
     [route.domain, route.section, dataSection, collegeId, studentCode, status],
   );
+  // Reference data is refreshed after writes/manual refresh, not on every polling tick.
   useEffect(() => {
     const c = new AbortController();
-    Promise.all([
-      apiRequest<Catalog>("/api/education/catalog", "GET", undefined, c.signal),
-      apiRequest<College[]>(
-        "/api/education/colleges" +
-          (route.domain ? "?domain=" + route.domain : ""),
-        "GET",
-        undefined,
-        c.signal,
-      ),
-    ])
-      .then(([nextCatalog, cols]) => {
-        if (!c.signal.aborted) {
-          setCatalog(nextCatalog);
-          setColleges(cols);
-        }
-      })
-      .catch((e) => {
-        if (!c.signal.aborted) setError(e.message);
-      });
-    return () => c.abort();
-  }, [refresh, route.domain]);
+    read<Catalog>("/api/education/catalog",c.signal).then(v=>{if(!c.signal.aborted)setCatalog(v);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});
+    return ()=>c.abort();
+  },[refresh,read]);
+  useEffect(() => {
+    const c = new AbortController();
+    read<College[]>("/api/education/colleges"+(route.domain?"?domain="+route.domain:""),c.signal).then(v=>{if(!c.signal.aborted)setColleges(v);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});
+    return ()=>c.abort();
+  },[refresh,route.domain,read]);
+  const overviewQuery=params(false).toString();
   useEffect(() => {
     const c = new AbortController();
     setError("");
-    apiRequest<Overview>(
-      `/api/education/overview?${params(false)}`,
-      "GET",
-      undefined,
-      c.signal,
-    )
+    read<Overview>(`/api/education/overview?${overviewQuery}`,c.signal)
       .then((view) => {
         if (!c.signal.aborted) {
+          loadedOverviewQuery.current=overviewQuery;
           setOverview(view);
           setLoading(false);
         }
@@ -360,12 +351,13 @@ export function EducationWorkspace() {
       .catch((e) => {
         if (!c.signal.aborted) {
           setError(e.message);
-          setOverview(null);
+          // Preserve data only for transient failures, never for rejected authorization.
+          if(loadedOverviewQuery.current!==overviewQuery || e instanceof ApiError && [401,403].includes(e.status)) setOverview(null);
           setLoading(false);
         }
       });
     return () => c.abort();
-  }, [refresh, params]);
+  }, [refresh,poll,overviewQuery,read]);
   useEffect(() => {
     if (!domain || !card?.authorized || selected !== null) return;
     const c = new AbortController();
@@ -389,16 +381,14 @@ export function EducationWorkspace() {
       path = `/api/education/${name === "work" || name === "dashboard" ? "tasks" : name}?${p}`;
     if (!path) {
       setSectionLoading(false);
+      setShowSectionLoading(false);
       return;
     }
-    apiRequest<Page<Student> | Page<Request> | Page<Task> | Page<Report>>(
-      path,
-      "GET",
-      undefined,
-      c.signal,
-    )
+    setShowSectionLoading(loadedSection.current!==path);
+    read<Page<Student> | Page<Request> | Page<Task> | Page<Report>>(path,c.signal)
       .then((v) => {
         if (c.signal.aborted) return;
+        loadedSection.current=path;
         if (name === "students") setStudents(v as Page<Student>);
         if (name === "requests") setRequests(v as Page<Request>);
         if (name === "work" || name === "dashboard") setTasks(v as Page<Task>);
@@ -407,14 +397,17 @@ export function EducationWorkspace() {
       .catch((e) => {
         if (!c.signal.aborted) {
           setError(e.message);
+          if(loadedSection.current!==path || e instanceof ApiError && [401,403].includes(e.status)){
+          loadedSection.current="";
           setStudents(emptyPage());
           setRequests(emptyPage());
           setTasks(emptyPage());
           setReports(emptyPage());
+          }
         }
       })
       .finally(() => {
-        if (!c.signal.aborted) setSectionLoading(false);
+        if (!c.signal.aborted) {setSectionLoading(false);setShowSectionLoading(false);}
       });
     return () => c.abort();
   }, [
@@ -428,6 +421,7 @@ export function EducationWorkspace() {
     refresh,
     search,
     accessStatus,
+    poll,read,
   ]);
   async function mutate(path: string, body: unknown) {
     if (busy) return false;
@@ -592,7 +586,7 @@ export function EducationWorkspace() {
                 </button>
               ))}
           </nav>
-          <div className="ws-person">
+          <div className="ws-person" aria-label={student?"Signed-in student":undefined}>
             {root && (
               <a
                 href="#/workspace/admin/overview"
@@ -603,10 +597,10 @@ export function EducationWorkspace() {
                 Main Super Admin workspace <ArrowUpRight size={14} />
               </a>
             )}
-            <strong>
+            <strong title={overview?.fullName || user?.fullName || user?.username}>
               {overview?.fullName || user?.fullName || user?.username}
             </strong>
-            <span>@{user?.username}</span>
+            <span title={user?.username}>@{user?.username}</span>
             <button
               disabled={busy}
               onClick={() => {
@@ -724,7 +718,8 @@ export function EducationWorkspace() {
           ) : !overview ? (
             <section className="ws-card">
               <h2>Workspace is unavailable</h2>
-              <p>Check your account and college access, then retry.</p>
+              <p>Check your connection and account access, then retry.</p>
+              <button onClick={reload}>Retry loading workspace</button>
             </section>
           ) : route.section === "home" ? (
             <>
@@ -882,6 +877,8 @@ export function EducationWorkspace() {
             />
           ) : route.section === "profile" && student ? (
             <ProfileSettings settings={false} onDirty={setDirty} onSaved={reload} />
+          ) : !catalog ? (
+            <section className="ws-card"><h2>{error ? "Domain navigation is unavailable" : "Loading domain navigation…"}</h2><button onClick={reload}>Retry loading navigation</button></section>
           ) : !domain || !card?.authorized ? (
             <section className="ws-card">
               <h2>Domain access is restricted</h2>
@@ -1142,7 +1139,7 @@ export function EducationWorkspace() {
               ) : route.section === "profile" ||
                 route.section === "settings" ? (
                 <ProfileSettings settings={route.section === "settings"} />
-              ) : sectionLoading ? (
+              ) : showSectionLoading ? (
                 <p role="status">Loading scoped domain records…</p>
               ) : route.section === "students" ? (
                 <section className="ws-card">

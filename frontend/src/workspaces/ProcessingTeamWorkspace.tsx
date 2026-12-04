@@ -1,3 +1,4 @@
+import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -404,6 +405,8 @@ function AssignWorkForm({
   );
 }
 export function ProcessingTeamWorkspace() {
+  const {read,pending:pendingReads}=useWorkspaceReads();
+
   const { user, logout } = useAuth();
   const [tab, setTab] = useState<Tab>("dashboard"),
     [teamId, setTeamId] = useState(
@@ -457,17 +460,17 @@ export function ProcessingTeamWorkspace() {
   }, []);
   useEffect(() => {
     const poll = setInterval(() => {
-      if (document.visibilityState === "visible") refreshAll();
+      if (pendingReads.current===0 && document.visibilityState === "visible") refreshAll();
     }, 15000);
     const focus = () => {
-      if (document.visibilityState === "visible") refreshAll();
+      if (pendingReads.current===0 && document.visibilityState === "visible") refreshAll();
     };
     document.addEventListener("visibilitychange", focus);
     return () => {
       clearInterval(poll);
       document.removeEventListener("visibilitychange", focus);
     };
-  }, [refreshAll]);
+  }, [refreshAll,pendingReads]);
   useEffect(() => {
     const changed = () => {
       if (
@@ -485,24 +488,9 @@ export function ProcessingTeamWorkspace() {
     const suffix = teamId ? `?teamId=${teamId}` : "";
     setLoading(true);
     Promise.all([
-      apiRequest<ProcessingSummary>(
-        `/api/processing-teams/overview${suffix}`,
-        "GET",
-        undefined,
-        c.signal,
-      ),
-      apiRequest<ProcessingTeam[]>(
-        "/api/processing-teams/teams",
-        "GET",
-        undefined,
-        c.signal,
-      ),
-      apiRequest<ProcessingPage<WorkAssignment>>(
-        `/api/processing-teams/work?page=${page}&size=20${teamId ? "&teamId=" + teamId : ""}${status ? "&status=" + status : ""}${staffFilter ? "&employeeStaffCode=" + encodeURIComponent(staffFilter) : ""}`,
-        "GET",
-        undefined,
-        c.signal,
-      ),
+      read<ProcessingSummary>(`/api/processing-teams/overview${suffix}`,c.signal),
+      read<ProcessingTeam[]>("/api/processing-teams/teams",c.signal),
+      read<ProcessingPage<WorkAssignment>>(`/api/processing-teams/work?page=${page}&size=20${teamId ? "&teamId=" + teamId : ""}${status ? "&status=" + status : ""}${staffFilter ? "&employeeStaffCode=" + encodeURIComponent(staffFilter) : ""}`,c.signal),
     ])
       .then(([s, t, w]) => {
         if (c.signal.aborted) return;
@@ -519,17 +507,12 @@ export function ProcessingTeamWorkspace() {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [teamId, page, status, staffFilter, refresh]);
+  }, [teamId, page, status, staffFilter, refresh, read]);
   useEffect(() => {
     if (!supervisor) return;
     const c = new AbortController();
     if (tab === "employees" && teamId)
-      apiRequest<ProcessingPage<Member>>(
-        `/api/processing-teams/teams/${teamId}/members?page=${directoryPage}`,
-        "GET",
-        undefined,
-        c.signal,
-      )
+      read<ProcessingPage<Member>>(`/api/processing-teams/teams/${teamId}/members?page=${directoryPage}`,c.signal)
         .then((d) => {
           if (!c.signal.aborted) setMembers(d);
         })
@@ -537,12 +520,7 @@ export function ProcessingTeamWorkspace() {
           if (!c.signal.aborted) setError(e.message);
         });
     if (tab === "approvals")
-      apiRequest<ProcessingPage<Registration>>(
-        `/api/processing-teams/registrations?page=${requestPage}${teamId ? "&teamId=" + teamId : ""}`,
-        "GET",
-        undefined,
-        c.signal,
-      )
+      read<ProcessingPage<Registration>>(`/api/processing-teams/registrations?page=${requestPage}${teamId ? "&teamId=" + teamId : ""}`,c.signal)
         .then((d) => {
           if (!c.signal.aborted) setRequests(d);
         })
@@ -550,12 +528,7 @@ export function ProcessingTeamWorkspace() {
           if (!c.signal.aborted) setError(e.message);
         });
     if (tab === "employees" && level === "ADMIN")
-      apiRequest<ProcessingPage<TeamPerson>>(
-        "/api/processing-teams/unassigned-employees?size=50",
-        "GET",
-        undefined,
-        c.signal,
-      )
+      read<ProcessingPage<TeamPerson>>("/api/processing-teams/unassigned-employees?size=50",c.signal)
         .then((d) => {
           if (!c.signal.aborted) setUnassigned(d);
         })
@@ -563,7 +536,7 @@ export function ProcessingTeamWorkspace() {
           if (!c.signal.aborted) setError(e.message);
         });
     return () => c.abort();
-  }, [tab, teamId, directoryPage, requestPage, refresh, supervisor, level]);
+  }, [tab, teamId, directoryPage, requestPage, refresh, supervisor, level, read]);
   async function mutate(path: string, method: string, body: unknown) {
     setBusy(true);
     setError("");

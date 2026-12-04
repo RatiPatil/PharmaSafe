@@ -639,3 +639,63 @@
     scroll-margin-top: 255px;
   }
 }
+/* A bounded navigation row and separate identity footer prevent short-screen overlaps. */
+#root .edu-student-view .ws-sidebar {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+  min-height: 0;
+}
+#root .edu-student-view .ws-sidebar nav {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+}
+#root .edu-student-view .ws-person {
+  min-width: 0;
+  margin: 0;
+  padding-top: 12px;
+  gap: 6px;
+  position: static;
+  background: transparent;
+}
+#root .edu-student-view .ws-person > strong,
+#root .edu-student-view .ws-person > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root .edu-student-view .ws-sidebar nav button {
+  min-width: 0;
+  align-items: center;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+@media (min-width: 761px) {
+  #root .edu-student-view .ws-sidebar {
+    display: grid;
+  }
+}
+@media (max-width: 760px) {
+  #root .edu-student-view .ws-sidebar.is-open {
+    display: grid;
+  }
+}
+@media (max-height: 600px) {
+  #root .edu-student-view .ws-sidebar {
+    gap: 8px;
+    padding-top: 14px;
+    padding-bottom: 12px;
+  }
+  #root .edu-student-view .ws-sidebar nav button {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+#root .edu-student-view .ws-sidebar>.ws-brand{grid-row:1}
+#root .edu-student-view .ws-sidebar>p{grid-row:2}
+#root .edu-student-view .ws-sidebar>.enterprise-sidebar-mode{grid-row:3}
+#root .edu-student-view .ws-sidebar>nav{grid-row:4}
+#root .edu-student-view .ws-sidebar>.ws-person{grid-row:5}

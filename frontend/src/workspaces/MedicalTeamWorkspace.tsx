@@ -1,3 +1,4 @@
+import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
 import { MedicalIntakeWorkspace } from "./MedicalIntakeWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -424,6 +425,8 @@ function AssignWorkForm({
   );
 }
 export function MedicalTeamWorkspace() {
+  const {read,pending:pendingReads}=useWorkspaceReads();
+
   const { user, logout } = useAuth();
   const [tab, setTab] = useState<Tab>("dashboard"),
     [teamId, setTeamId] = useState(
@@ -480,17 +483,17 @@ export function MedicalTeamWorkspace() {
   }, []);
   useEffect(() => {
     const poll = setInterval(() => {
-      if (document.visibilityState === "visible") refreshAll();
+      if (pendingReads.current===0 && document.visibilityState === "visible") refreshAll();
     }, 15000);
     const focus = () => {
-      if (document.visibilityState === "visible") refreshAll();
+      if (pendingReads.current===0 && document.visibilityState === "visible") refreshAll();
     };
     document.addEventListener("visibilitychange", focus);
     return () => {
       clearInterval(poll);
       document.removeEventListener("visibilitychange", focus);
     };
-  }, [refreshAll]);
+  }, [refreshAll,pendingReads]);
   useEffect(() => {
     const changed = () => {
       if (
@@ -508,24 +511,9 @@ export function MedicalTeamWorkspace() {
     const suffix = teamId ? `?teamId=${teamId}` : "";
     setLoading(true);
     Promise.all([
-      apiRequest<MedicalSummary>(
-        `/api/medical-teams/overview${suffix}`,
-        "GET",
-        undefined,
-        c.signal,
-      ),
-      apiRequest<MedicalTeam[]>(
-        "/api/medical-teams/teams",
-        "GET",
-        undefined,
-        c.signal,
-      ),
-      apiRequest<MedicalPage<WorkAssignment>>(
-        `/api/medical-teams/work?page=${page}&size=20${teamId ? "&teamId=" + teamId : ""}${status ? "&status=" + status : ""}${staffFilter ? "&employeeStaffCode=" + encodeURIComponent(staffFilter) : ""}`,
-        "GET",
-        undefined,
-        c.signal,
-      ),
+      read<MedicalSummary>(`/api/medical-teams/overview${suffix}`,c.signal),
+      read<MedicalTeam[]>("/api/medical-teams/teams",c.signal),
+      read<MedicalPage<WorkAssignment>>(`/api/medical-teams/work?page=${page}&size=20${teamId ? "&teamId=" + teamId : ""}${status ? "&status=" + status : ""}${staffFilter ? "&employeeStaffCode=" + encodeURIComponent(staffFilter) : ""}`,c.signal),
     ])
       .then(([s, t, w]) => {
         if (c.signal.aborted) return;
@@ -542,17 +530,12 @@ export function MedicalTeamWorkspace() {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [teamId, page, status, staffFilter, refresh]);
+  }, [teamId, page, status, staffFilter, refresh, read]);
   useEffect(() => {
     if (!supervisor) return;
     const c = new AbortController();
     if (tab === "employees" && teamId)
-      apiRequest<MedicalPage<Member>>(
-        `/api/medical-teams/teams/${teamId}/members?page=${directoryPage}`,
-        "GET",
-        undefined,
-        c.signal,
-      )
+      read<MedicalPage<Member>>(`/api/medical-teams/teams/${teamId}/members?page=${directoryPage}`,c.signal)
         .then((d) => {
           if (!c.signal.aborted) setMembers(d);
         })
@@ -560,12 +543,7 @@ export function MedicalTeamWorkspace() {
           if (!c.signal.aborted) setError(e.message);
         });
     if (tab === "approvals")
-      apiRequest<MedicalPage<Registration>>(
-        `/api/medical-teams/registrations?page=${requestPage}${teamId ? "&teamId=" + teamId : ""}`,
-        "GET",
-        undefined,
-        c.signal,
-      )
+      read<MedicalPage<Registration>>(`/api/medical-teams/registrations?page=${requestPage}${teamId ? "&teamId=" + teamId : ""}`,c.signal)
         .then((d) => {
           if (!c.signal.aborted) setRequests(d);
         })
@@ -573,12 +551,7 @@ export function MedicalTeamWorkspace() {
           if (!c.signal.aborted) setError(e.message);
         });
     if (tab === "employees" && level === "ADMIN")
-      apiRequest<MedicalPage<TeamPerson>>(
-        "/api/medical-teams/unassigned-employees?size=50",
-        "GET",
-        undefined,
-        c.signal,
-      )
+      read<MedicalPage<TeamPerson>>("/api/medical-teams/unassigned-employees?size=50",c.signal)
         .then((d) => {
           if (!c.signal.aborted) setUnassigned(d);
         })
@@ -586,7 +559,7 @@ export function MedicalTeamWorkspace() {
           if (!c.signal.aborted) setError(e.message);
         });
     return () => c.abort();
-  }, [tab, teamId, directoryPage, requestPage, refresh, supervisor, level]);
+  }, [tab, teamId, directoryPage, requestPage, refresh, supervisor, level, read]);
   async function mutate(path: string, method: string, body: unknown) {
     setBusy(true);
     setError("");

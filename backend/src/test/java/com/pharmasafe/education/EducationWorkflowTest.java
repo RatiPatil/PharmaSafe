@@ -188,6 +188,54 @@ class EducationWorkflowTest {
             .asInt());
   }
 
+  @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
+
+  @Test
+  void overviewUsesBoundedQueriesAndPreservesScopedTotals() throws Exception {
+    var registered = register("student.fast", college, Set.of("ROLE_CASE_PROCESSOR"));
+    for (var d : domains.all) approve("college.alpha", "student.fast", d.code());
+    var assignments =
+        assign(
+            "college.alpha",
+            college,
+            "ROLE_CASE_PROCESSOR",
+            registered.path("studentCode").asText(),
+            false);
+    long taskId = assignments.get(0).path("id").asLong();
+    jdbc.update(
+        "UPDATE edu_tasks SET status='IN_PROGRESS',progress=40,due_at=? WHERE id=?",
+        java.sql.Timestamp.from(Instant.now().minusSeconds(3600)),
+        taskId);
+    var statistics =
+        entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+    statistics.setStatisticsEnabled(true);
+    statistics.clear();
+    try {
+      var response = read("student.fast", "/api/education/overview", 200);
+      assertTrue(
+          statistics.getQueryExecutionCount() <= 15,
+          "Overview must not repeat statistic/membership queries for all seven domains: "
+              + statistics.getQueryExecutionCount());
+      for (var card : response.path("domains")) {
+        var stat = card.path("stats");
+        assertTrue(card.path("authorized").asBoolean());
+        assertEquals(1, stat.path("students").asInt());
+        assertEquals(1, stat.path("colleges").asInt());
+        boolean processing = card.path("code").asText().equals("ROLE_CASE_PROCESSOR");
+        assertEquals(processing ? 1 : 0, stat.path("total").asInt());
+        assertEquals(processing ? 40 : 0, stat.path("averageProgress").asInt());
+        assertEquals(processing ? 1 : 0, stat.path("overdue").asInt());
+        assertEquals(processing ? 1 : 0, stat.path("statusCounts").path("IN_PROGRESS").asInt());
+      }
+      var completed = read("student.fast", "/api/education/overview?status=COMPLETED", 200);
+      for (var card : completed.path("domains"))
+        assertEquals(0, card.path("stats").path("total").asInt());
+      read("college.beta", "/api/education/overview?collegeId=" + college, 403);
+    } finally {
+      statistics.setStatisticsEnabled(false);
+    }
+  }
+
   @BeforeEach
   void setup() throws Exception {
     try (var connection = jdbc.getDataSource().getConnection()) {

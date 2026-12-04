@@ -1,3 +1,4 @@
+import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { IndustryWorkbook, WorkResults } from "./IndustryWorkbook";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -39,6 +40,8 @@ export function EducationTask({
   onSaved: () => void;
   onDirty: (v: boolean) => void;
 }) {
+  const {read,pending:pendingReads}=useWorkspaceReads();
+
   const [data, setData] = useState<Task | null>(null),
     [form, setForm] = useState(blank),
     [file, setFile] = useState<File | null>(null),
@@ -68,25 +71,20 @@ export function EducationTask({
   dirtyRef.current = dirty || busy;
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!dirtyRef.current && document.visibilityState === "visible")
+      if (pendingReads.current===0 && !dirtyRef.current && document.visibilityState === "visible")
         setRefresh((v) => v + 1);
     }, 15000);
     return () => clearInterval(timer);
-  }, []);
+  }, [pendingReads]);
   useEffect(() => {
     const c = new AbortController();
-    apiRequest<Task>(
-      `/api/education/tasks/${id}?page=${page}`,
-      "GET",
-      undefined,
-      c.signal,
-    )
-      .then(setData)
+    read<Task>(`/api/education/tasks/${id}?page=${page}`,c.signal)
+      .then(v=>{if(!c.signal.aborted)setData(v);})
       .catch((e) => {
         if (!c.signal.aborted) setError(e.message);
       });
     return () => c.abort();
-  }, [id, page, refresh]);
+  }, [id, page, refresh, read]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!data || busy) return;

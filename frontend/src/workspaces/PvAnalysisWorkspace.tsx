@@ -1,3 +1,4 @@
+import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import {
   PvCaseSeriesWorkspace,
   type SeriesSummary,
@@ -99,6 +100,8 @@ export function PvAnalysisWorkspace({
   employeeId?: number;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const {read,pending:pendingReads}=useWorkspaceReads();
+
   const { user } = useAuth();
   const [quantitative, setQuantitative] = useState<QuantitativeReview | null>(
     null,
@@ -139,28 +142,18 @@ export function PvAnalysisWorkspace({
   const refreshReports = useCallback(() => setRefresh((v) => v + 1), []);
   useEffect(() => {
     const c = new AbortController();
-    apiRequest<Record<string, number>>(
-      `/api/pv-analyses/work-summary${employeeId ? "?userId=" + employeeId : ""}`,
-      "GET",
-      undefined,
-      c.signal,
-    )
+    read<Record<string, number>>(`/api/pv-analyses/work-summary${employeeId ? "?userId=" + employeeId : ""}`,c.signal)
       .then((d) => {
         if (!c.signal.aborted && typeof d.totalReports === "number")
           setSummary(d);
       })
       .catch(() => {});
     return () => c.abort();
-  }, [refresh, employeeId]);
+  }, [refresh, employeeId, read]);
   useEffect(() => {
     if (dashboardOnly || !writer) return;
     const c = new AbortController();
-    apiRequest<Page<SeriesSummary>>(
-      "/api/pv-analyses/series?page=0",
-      "GET",
-      undefined,
-      c.signal,
-    )
+    read<Page<SeriesSummary>>("/api/pv-analyses/series?page=0",c.signal)
       .then((d) => {
         if (!c.signal.aborted) setSeries(d);
       })
@@ -168,7 +161,7 @@ export function PvAnalysisWorkspace({
         if (!c.signal.aborted) setLoadError(e.message);
       });
     return () => c.abort();
-  }, [refresh, dashboardOnly, writer]);
+  }, [refresh, dashboardOnly, writer, read]);
   function switchTab(next: "reports" | "series") {
     if (
       (seriesDirty || reviewDirty) &&
@@ -199,19 +192,14 @@ export function PvAnalysisWorkspace({
     const c = new AbortController();
     setLoading(true);
     Promise.all([
-      apiRequest<Trends>("/api/pv-analyses/trends", "GET", undefined, c.signal),
+      read<Trends>("/api/pv-analyses/trends",c.signal),
       dashboardOnly
         ? Promise.resolve({
             content: [],
             totalElements: 0,
             totalPages: 0,
           } as Page<Analysis>)
-        : apiRequest<Page<Analysis>>(
-            `/api/pv-analyses?page=${page}${employeeId ? "&userId=" + employeeId : ""}`,
-            "GET",
-            undefined,
-            c.signal,
-          ),
+        : read<Page<Analysis>>(`/api/pv-analyses?page=${page}${employeeId ? "&userId=" + employeeId : ""}`,c.signal),
     ])
       .then(([t, r]) => {
         if (!c.signal.aborted) {
@@ -227,18 +215,19 @@ export function PvAnalysisWorkspace({
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [refresh, page, employeeId, dashboardOnly]);
+  }, [refresh, page, employeeId, dashboardOnly, read]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (
         document.visibilityState === "visible" &&
+        pendingReads.current===0 &&
         !pending.current &&
         !reviewDraft.current
       )
         setRefresh((v) => v + 1);
     }, 15000);
     return () => clearInterval(timer);
-  }, []);
+  }, [pendingReads]);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (pending.current) return;
