@@ -21,6 +21,24 @@ module.exports=async function({browser,origin,admin,password,qaDirectory}){
  for(const d of catalog.domains)await open(domainAdmin,d.name);
  const one=await register('college.student.one',alpha,true),two=await register('college.student.two',beta,false);if(one===two)throw Error('Duplicate Student IDs');
  const student=await login(one),otherStudent=await login(two);if(await student.locator('.edu-domain-card button:enabled').count())throw Error('Pending students must not access domain work');
+ // Pending domain approval must not block self-service education/career information.
+ await student.getByRole('button',{name:'Update profile',exact:true}).click();
+ await student.getByRole('heading',{name:'Update education & career details',exact:true}).waitFor();
+ await student.locator('input[name="city"]').fill('Synthetic Pune');
+ await student.locator('select[name="qualification"]').selectOption('B_PHARM');
+ await student.locator('select[name="studyYear"]').selectOption('YEAR_3');
+ await student.getByRole('button',{name:'Save profile',exact:true}).click();
+ await student.getByText(/Profile saved\./).waitFor();
+ await student.reload();await student.locator('input[name="city"]').waitFor();
+ if(await student.locator('input[name="city"]').inputValue()!=='Synthetic Pune')throw Error('Career profile did not persist');
+ await student.getByRole('progressbar',{name:'Career profile completion',exact:true}).waitFor();
+ if(await student.getByRole('progressbar',{name:'Career profile completion',exact:true}).getAttribute('value')!=='25')throw Error('Career completion must reflect actual saved fields');
+ const own=await raw(student,'/api/education/profile'),foreign=await raw(otherStudent,'/api/education/students/'+own.value.id);
+ if(foreign.status!==403)throw Error('Another student can read a private career profile');
+ for(const width of [1440,768,390,320]){await student.setViewportSize({width,height:900});if(await student.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Career profile overflow '+width);if(width<=390&&await student.locator('.ws-topbar>span').evaluate(e=>e.getBoundingClientRect().height>40))throw Error('Mobile header title must not wrap into fragments');await student.screenshot({path:path.join(qaDirectory,'screens','career-profile-'+width+'.png'),fullPage:true});}
+ await student.setViewportSize({width:1440,height:1000});await nav(student,'All seven domains').click();
+ await student.getByRole('button',{name:'Update profile',exact:true}).waitFor();
+ console.log('PASS student-owned career profile before domain approval: partial save, reload persistence, 25% core completion, cross-student denial, navigation and four responsive widths');
  await collegeAdmin.getByRole('button',{name:'Grant Student Access',exact:true}).click();
  let access=collegeAdmin.getByRole('dialog',{name:'Grant Student Access',exact:true});
  const pending=access.getByRole('row').filter({hasText:one});await pending.getByRole('button',{name:'Approve student',exact:true}).click();

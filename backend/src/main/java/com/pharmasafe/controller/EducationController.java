@@ -267,6 +267,12 @@ public class EducationController {
     return service.myProfile(a.getName());
   }
 
+  @PutMapping("/profile/career")
+  public Map<String, Object> updateCareerProfile(
+      Authentication a, @Valid @RequestBody EducationService.CareerProfileInput d) {
+    return service.saveCareerProfile(a.getName(), d);
+  }
+
   @GetMapping("/preferences")
   public EducationService.Preferences preferences(Authentication a) {
     return service.preferences(a.getName());

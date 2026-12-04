@@ -1497,6 +1497,97 @@
         "heartbeat",
         "left"
       ]
+    },
+    "education.phone": {
+      "max": 20,
+      "phone": true,
+      "pattern": "[+0-9() .-]+"
+    },
+    "education.city": {
+      "max": 120
+    },
+    "education.qualification": {
+      "max": 40,
+      "enum": [
+        "D_PHARM",
+        "B_PHARM",
+        "PHARM_D",
+        "M_PHARM",
+        "PHD",
+        "OTHER"
+      ]
+    },
+    "education.studyYear": {
+      "max": 30,
+      "enum": [
+        "YEAR_1",
+        "YEAR_2",
+        "YEAR_3",
+        "YEAR_4",
+        "YEAR_5",
+        "YEAR_6",
+        "GRADUATED"
+      ]
+    },
+    "education.graduationYear": {
+      "max": 4,
+      "pattern": "(?:19|20|21)[0-9]{2}"
+    },
+    "education.specialization": {
+      "max": 120
+    },
+    "education.grade": {
+      "max": 50
+    },
+    "education.skills": {
+      "max": 1000
+    },
+    "education.languages": {
+      "max": 300
+    },
+    "education.targetDomain": {
+      "max": 40,
+      "enum": [
+        "ROLE_AUDITOR",
+        "ROLE_CASE_PROCESSOR",
+        "ROLE_MEDICAL_REVIEWER",
+        "ROLE_PV_ANALYST",
+        "ROLE_QUALITY_REVIEWER",
+        "ROLE_REPORTING_SPECIALIST",
+        "ROLE_SAFETY_MANAGER"
+      ]
+    },
+    "education.careerGoal": {
+      "max": 1500
+    },
+    "education.preferredLocation": {
+      "max": 200
+    },
+    "education.availability": {
+      "max": 40,
+      "enum": [
+        "EXPLORING",
+        "INTERNSHIP",
+        "FULL_TIME",
+        "HIGHER_STUDIES"
+      ]
+    },
+    "education.internship": {
+      "max": 2000
+    },
+    "education.certifications": {
+      "max": 1500
+    },
+    "education.project": {
+      "max": 2000
+    },
+    "education.portfolioUrl": {
+      "max": 500,
+      "pattern": "https://[^\\s]+"
+    },
+    "education.linkedinUrl": {
+      "max": 500,
+      "pattern": "https://[^\\s]+"
     }
   },
   "registrationChoices": {

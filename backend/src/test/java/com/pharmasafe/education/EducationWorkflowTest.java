@@ -71,6 +71,123 @@ class EducationWorkflowTest {
     return parse(mvc.perform(r).andExpect(status().is(status)).andReturn());
   }
 
+  Map<String, Object> careerDraft(long revision) {
+    var d = new HashMap<String, Object>();
+    for (String k :
+        List.of(
+            "phone",
+            "city",
+            "qualification",
+            "studyYear",
+            "graduationYear",
+            "specialization",
+            "grade",
+            "skills",
+            "languages",
+            "targetDomain",
+            "careerGoal",
+            "preferredLocation",
+            "availability",
+            "internship",
+            "certifications",
+            "project",
+            "portfolioUrl",
+            "linkedinUrl")) d.put(k, "");
+    d.put("expectedVersion", revision);
+    return d;
+  }
+
+  JsonNode saveCareer(String name, Map<String, Object> d, int status) throws Exception {
+    return parse(
+        mvc.perform(
+                put("/api/education/profile/career")
+                    .with(as(name))
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(body(d)))
+            .andExpect(status().is(status))
+            .andReturn());
+  }
+
+  @Test
+  void studentCanSavePartialCareerProfileWithOwnershipAndRevisionProtection() throws Exception {
+    var a = register("career.one", college, Set.of("ROLE_CASE_PROCESSOR"));
+    register("career.two", college, Set.of("ROLE_CASE_PROCESSOR"));
+    var before = read("career.one", "/api/education/profile", 200);
+    assertEquals(0, before.path("careerProfile").path("completionPercent").asInt());
+    var draft = careerDraft(0);
+    draft.put("qualification", "B_PHARM");
+    draft.put("studyYear", "YEAR_3");
+    draft.put("city", "Pune");
+    var result = saveCareer("career.one", draft, 200);
+    assertEquals(25, result.path("careerProfile").path("completionPercent").asInt());
+    assertEquals(before.path("studentCode"), result.path("studentCode"));
+    assertEquals(
+        "Pune",
+        read("career.one", "/api/education/profile", 200)
+            .path("careerProfile")
+            .path("city")
+            .asText());
+    assertEquals(
+        "",
+        read("career.two", "/api/education/profile", 200)
+            .path("careerProfile")
+            .path("city")
+            .asText());
+    saveCareer("career.one", draft, 409);
+    saveCareer("college.alpha", draft, 403);
+    read("career.two", "/api/education/students/" + before.path("id").asLong(), 403);
+    draft.put("expectedVersion", 1);
+    draft.put("city", "");
+    saveCareer("career.one", draft, 200);
+    assertEquals(
+        "",
+        read("career.one", "/api/education/profile", 200)
+            .path("careerProfile")
+            .path("city")
+            .asText());
+    assertEquals(a.path("studentCode"), before.path("studentCode"));
+  }
+
+  @Test
+  void careerProfileRejectsMalformedInputsAndAcceptsCompleteCoreDetails() throws Exception {
+    register("career.validated", college, Set.of("ROLE_CASE_PROCESSOR"));
+    var d = careerDraft(0);
+    d.put("qualification", "NOT_A_COURSE");
+    saveCareer("career.validated", d, 400);
+    d.put("qualification", "B_PHARM");
+    d.put("phone", "abcdefghi");
+    saveCareer("career.validated", d, 400);
+    d.put("phone", "+91 9876543210");
+    d.put("portfolioUrl", "javascript:alert(1)");
+    saveCareer("career.validated", d, 400);
+    d.put("portfolioUrl", "https://example.test/project");
+    d.put("graduationYear", "9999");
+    saveCareer("career.validated", d, 400);
+    d.put("graduationYear", String.valueOf(Year.now().getValue() + 1));
+    d.put("studyYear", "YEAR_3");
+    d.put("city", "Pune");
+    d.put("specialization", "Pharmacy");
+    d.put("skills", "Case intake");
+    d.put("languages", "English, Marathi");
+    d.put("targetDomain", "ROLE_CASE_PROCESSOR");
+    d.put("careerGoal", "Learn pharmacovigilance");
+    d.put("preferredLocation", "Pune");
+    d.put("availability", "INTERNSHIP");
+    assertEquals(
+        100,
+        saveCareer("career.validated", d, 200)
+            .path("careerProfile")
+            .path("completionPercent")
+            .asInt());
+    assertEquals(
+        1,
+        read("career.validated", "/api/education/overview", 200)
+            .path("careerProfile")
+            .path("revision")
+            .asInt());
+  }
+
   @BeforeEach
   void setup() throws Exception {
     try (var connection = jdbc.getDataSource().getConnection()) {
@@ -94,6 +211,7 @@ class EducationWorkflowTest {
             "edu_tasks",
             "edu_work_orders",
             "edu_student_domains",
+            "edu_student_career_profiles",
             "edu_students",
             "edu_college_admins",
             "edu_domain_admins",

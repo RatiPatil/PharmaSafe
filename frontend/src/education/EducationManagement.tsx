@@ -1,3 +1,4 @@
+import { StudentCareerProfile } from "./StudentCareerProfile";
 import { StudentProfileDetails, StudentProfileSummary } from "./StudentProfileDetails";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../config/api";
@@ -911,7 +912,7 @@ export function WorkOrders({
     </section>
   );
 }
-export function ProfileSettings({ settings }: { settings: boolean }) {
+export function ProfileSettings({ settings, onDirty, onSaved }: { settings: boolean; onDirty?: (dirty:boolean)=>void; onSaved?:()=>void }) {
   const [profile, setProfile] = useState<Record<string, unknown> | null>(null),
     [prefs, setPrefs] = useState({ compactView: false, reduceMotion: false }),
     [error, setError] = useState("");
@@ -970,7 +971,10 @@ export function ProfileSettings({ settings }: { settings: boolean }) {
           <button disabled={w.busy}>Save workspace preferences</button>
         </form>
       ) : profile ? (
-        <StudentProfileDetails profile={profile} />
+        <>
+{Boolean(profile.studentCode) && <StudentCareerProfile profile={profile} onDirty={onDirty} onSaved={p=>{setProfile(p);onSaved?.();}}/>}
+<StudentProfileDetails profile={profile} />
+</>
       ) : (
         <p role="status">Loading profile…</p>
       )}

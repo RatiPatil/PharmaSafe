@@ -1,3 +1,4 @@
+import { CareerCompletion, type CareerProfile } from "./StudentCareerProfile";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -51,7 +52,7 @@ import type {
 } from "./types";
 import "../components/RoleWorkspace.css";
 import "./education.css";
-import { BasicProfileMeter, ProfileCompletion } from "./ProfileCompletion";
+
 const icons = [
   ClipboardList,
   Stethoscope,
@@ -88,7 +89,7 @@ function location() {
     domain: match?.[1] || "",
     section:
       match?.[2] ||
-      (hash === "#/education/colleges"
+      (hash === "#/education/profile" ? "profile" : hash === "#/education/colleges"
         ? "colleges"
         : hash === "#/education/reports"
           ? "reports"
@@ -218,7 +219,7 @@ export function EducationWorkspace() {
     window.location.hash =
       section === "home"
         ? "/education"
-        : ["colleges", "reports"].includes(section) && !code
+        : section === "profile" && student && !code ? "/education/profile" : ["colleges", "reports"].includes(section) && !code
           ? `/education/${section}`
           : `/education/${code}/${section}`;
   };
@@ -669,9 +670,7 @@ export function EducationWorkspace() {
           </a>
           <div className="edu-selection-profile">
             <AccountMenu name={overview?.fullName || user?.fullName} username={user?.username} role={user?.role} college={colleges.find(c => c.id === overview?.collegeId)?.name}
-              onViewProfile={user?.role !== "ROLE_DOMAIN_ADMIN" && overview?.domains.some(d => d.authorized)
-                ? () => go("profile", route.domain || overview.domains.find(d => d.authorized)!.code)
-                : undefined} />
+              onViewProfile={student ? () => go("profile", "") : user?.role !== "ROLE_DOMAIN_ADMIN" && overview?.domains.some(d=>d.authorized) ? () => go("profile",route.domain || overview!.domains.find(d=>d.authorized)!.code) : undefined} />
             <button
               onClick={() => {
                 if (leave()) void logout();
@@ -686,7 +685,7 @@ export function EducationWorkspace() {
             <div>
               <p className="ws-eyebrow">CONNECTED DOMAIN LEARNING</p>
               <h1>
-                {route.section === "home"
+                {route.section === "profile" ? (student ? "Student profile" : "My account") : route.section === "home"
                   ? title
                   : globalReports
                     ? "Reports & insights"
@@ -767,15 +766,7 @@ export function EducationWorkspace() {
                   </span>
                 </section>
               )}
-              {student && <ProfileCompletion
-                fullName={overview.fullName}
-                username={overview.username}
-                studentCode={overview.studentCode}
-                college={overview.collegeId}
-                onViewProfile={overview.domains.some(d => d.authorized)
-                  ? () => go("profile", overview.domains.find(d => d.authorized)!.code)
-                  : undefined}
-              />}
+              {student && <CareerCompletion profile={overview.careerProfile as CareerProfile} onEdit={()=>go("profile", "")} />}
               </div>}
               {user?.role === "ROLE_COLLEGE_ADMIN" && (
                 <div className="edu-access-banner">
@@ -889,6 +880,8 @@ export function EducationWorkspace() {
               superAdmin={root}
               collegeOnly={user?.role === "ROLE_COLLEGE_ADMIN"}
             />
+          ) : route.section === "profile" && student ? (
+            <ProfileSettings settings={false} onDirty={setDirty} onSaved={reload} />
           ) : !domain || !card?.authorized ? (
             <section className="ws-card">
               <h2>Domain access is restricted</h2>
@@ -1194,7 +1187,7 @@ export function EducationWorkspace() {
                       <thead>
                         <tr>
                           <th scope="col">Student</th>
-                          <th scope="col">Basic profile</th>
+                          <th scope="col">Career profile</th>
                           <th scope="col">ID / college</th>
                           <th scope="col">Account status</th>
                           <th scope="col">Selected domains</th>
@@ -1210,7 +1203,7 @@ export function EducationWorkspace() {
                               <small>@{s.username}</small>
                               <small>{s.email}</small>
                             </td>
-                            <td><BasicProfileMeter fullName={s.fullName} username={s.username} studentCode={s.studentCode} college={s.collegeName || s.collegeId} /></td>
+                            <td><div className="enterprise-profile-meter"><strong>{s.careerCompletion || 0}%</strong><progress value={s.careerCompletion || 0} max={100} aria-label="Education and career profile completion" /></div></td>
                             <td>
                               {s.studentCode}
                               <small>{s.collegeName}</small>

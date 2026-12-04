@@ -37,6 +37,14 @@ try{
  await assert.rejects(db.exec(student(await uid('edu-student'),reservations[0],cb)),e=>e.code==='23514'||e.code==='23503');
  await db.exec('BEGIN;'+student(await uid('edu-student'),reservations[0],ca)+';'+student(await uid('edu-other'),reservations[1],cb)+";INSERT INTO edu_student_domains(student_id,domain,status,requested_at) SELECT s.id,d.domain,'PENDING',CURRENT_TIMESTAMP FROM edu_students s CROSS JOIN (SELECT DISTINCT domain FROM edu_domain_stages)d WHERE NOT EXISTS(SELECT 1 FROM edu_student_domains m WHERE m.student_id=s.id AND m.domain=d.domain);COMMIT;");
  const studentId=(await db.query(`SELECT id FROM edu_students WHERE college_id=${ca}`)).rows[0].id,otherId=(await db.query(`SELECT id FROM edu_students WHERE college_id=${cb}`)).rows[0].id;
+ // V28: optional career records preserve existing identities and enforce one owner/revision.
+ await assert.rejects(db.exec(`INSERT INTO edu_student_career_profiles(student_id,revision,updated_at) VALUES(99999999,1,CURRENT_TIMESTAMP)`),e=>e.code==='23503');
+ await assert.rejects(db.exec(`INSERT INTO edu_student_career_profiles(student_id,revision,updated_at) VALUES(${studentId},0,CURRENT_TIMESTAMP)`),e=>e.code==='23514');
+ await assert.rejects(db.exec(`INSERT INTO edu_student_career_profiles(student_id,revision,updated_at,qualification) VALUES(${studentId},1,CURRENT_TIMESTAMP,'UNSUPPORTED')`),e=>e.code==='23514');
+ await db.exec(`INSERT INTO edu_student_career_profiles(student_id,revision,updated_at,qualification,city) VALUES(${studentId},1,CURRENT_TIMESTAMP,'B_PHARM','Synthetic Pune')`);
+ await assert.rejects(db.exec(`INSERT INTO edu_student_career_profiles(student_id,revision,updated_at) VALUES(${studentId},1,CURRENT_TIMESTAMP)`),e=>e.code==='23505');
+ assert.equal((await db.query(`SELECT city FROM edu_student_career_profiles WHERE student_id=${studentId}`)).rows[0].city,'Synthetic Pune');
+ console.log('PASS V28 additive student career profiles: owner foreign key, unique profile, supported education values and positive revisions');
  await assert.rejects(db.exec(`UPDATE edu_students SET college_id=${cb} WHERE id=${studentId}`),e=>e.code==='23514');
 
  await assert.rejects(db.exec(`UPDATE edu_student_domains SET status='APPROVED',reviewer_id=${await uid('edu-beta')},reason='Wrong college',reviewed_at=CURRENT_TIMESTAMP WHERE student_id=${studentId}`),e=>e.code==='23514');

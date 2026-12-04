@@ -332,11 +332,310 @@
     grid-template-columns: 1fr;
   }
 }
-#root .enterprise-student-home-hero { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 22px; margin-bottom: 24px; align-items: stretch; }
-#root .enterprise-student-home-hero > * { margin: 0; min-width: 0; }
-#root .enterprise-student-home-hero .edu-student-welcome { padding: 28px; display: flex; flex-direction: column-reverse; align-items: flex-start; justify-content: space-between; gap: 20px; }
-#root .enterprise-student-home-hero .edu-student-emblem { width: 58px; height: 58px; border-radius: 14px; }
-#root .enterprise-student-home-hero .profile-completion { padding: 22px; }
-#root .enterprise-student-home-hero .profile-completion-groups { gap: 10px; padding-top: 14px; }
-#root .enterprise-student-home-hero .profile-completion-groups > section { padding: 12px; }
-@media (max-width: 1100px) { #root .enterprise-student-home-hero { grid-template-columns: 1fr; } }
+#root .enterprise-student-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 22px;
+  margin-bottom: 24px;
+  align-items: stretch;
+}
+#root .enterprise-student-home-hero > * {
+  margin: 0;
+  min-width: 0;
+}
+#root .enterprise-student-home-hero .edu-student-welcome {
+  padding: 28px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+#root .enterprise-student-home-hero .edu-student-emblem {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+}
+#root .enterprise-student-home-hero .profile-completion {
+  padding: 22px;
+}
+#root .enterprise-student-home-hero .profile-completion-groups {
+  gap: 10px;
+  padding-top: 14px;
+}
+#root .enterprise-student-home-hero .profile-completion-groups > section {
+  padding: 12px;
+}
+@media (max-width: 1100px) {
+  #root .enterprise-student-home-hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Self-service profile uses the page scrollbar and compact, content-sized sections. */
+#root .career-completion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--health-line);
+  border-top: 3px solid #2878b5;
+  border-radius: 12px;
+  background: #fff;
+}
+#root .career-completion h2 {
+  font-size: 19px;
+  margin: 6px 0;
+}
+#root .career-completion p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+  color: var(--health-muted);
+}
+#root .career-percent {
+  font-size: 30px;
+  color: #168780;
+  align-self: center;
+}
+#root .career-completion progress {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 8px;
+  accent-color: #168780;
+}
+#root .career-section-status {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#root .career-section-status span {
+  font-size: 11px;
+  background: #f0f5f9;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--health-navy);
+}
+#root .career-completion button {
+  justify-self: start;
+}
+#root .career-editor {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+#root .career-editor-intro h2 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+#root .career-editor-intro p {
+  font-size: 13px;
+  line-height: 1.65;
+  max-width: 850px;
+  color: var(--health-muted);
+}
+#root .career-section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#root .career-section-links a {
+  padding: 8px 12px;
+  border: 1px solid var(--health-line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+  color: var(--health-navy);
+  text-decoration: none;
+}
+#root .career-section-links a:hover {
+  background: #eaf3f8;
+}
+#root .career-form-body {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+#root .career-form-section {
+  border: 1px solid var(--health-line);
+  padding: 20px;
+  border-radius: 12px;
+  background: #fff;
+  scroll-margin-top: 120px;
+  min-width: 0;
+}
+#root .career-form-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 20px;
+  font-size: 17px;
+  color: var(--health-navy);
+}
+#root .career-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+#root .career-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  min-width: 0;
+  color: var(--health-navy);
+  font-weight: 600;
+}
+#root .career-fields label small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--health-muted);
+}
+#root .career-fields :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid #cad8e5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+  color: var(--health-navy);
+}
+#root .career-fields textarea {
+  resize: vertical;
+  min-height: 94px;
+}
+#root .career-fields .career-wide {
+  grid-column: 1/-1;
+}
+#root .career-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px 0;
+  border-top: 1px solid var(--health-line);
+}
+#root .career-save-bar span {
+  font-size: 13px;
+  color: var(--health-muted);
+}
+#root .career-save-bar button,
+#root .career-completion button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #163a5f;
+  color: #fff;
+  border: 1px solid #163a5f;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 10px 16px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#root .career-save-bar button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+#root .edu-selection .edu-domain-grid {
+  gap: 16px;
+}
+#root .edu-selection .edu-domain-card {
+  padding: 20px;
+  border-radius: 12px;
+  min-height: 0;
+}
+#root .edu-selection .edu-domain-card h2 {
+  font-size: 17px;
+  margin-top: 12px;
+}
+#root .edu-selection .edu-domain-card > p {
+  font-size: 13px;
+  line-height: 1.6;
+  min-height: 0;
+  margin-bottom: 14px;
+}
+#root .edu-selection .edu-domain-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+#root .edu-selection .edu-domain-icon svg {
+  width: 22px;
+  height: 22px;
+}
+#root .edu-selection .edu-card-stats {
+  padding: 12px 0;
+  margin: 0 0 10px;
+}
+#root .edu-selection .edu-card-stats strong {
+  font-size: 22px;
+}
+#root .edu-selection .edu-domain-card > button {
+  min-height: 38px;
+  font-size: 12px;
+}
+@media (min-width: 1400px) {
+  #root .edu-selection .edu-domain-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  #root .career-fields {
+    grid-template-columns: 1fr;
+  }
+  #root .career-save-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  #root .career-form-section {
+    padding: 16px;
+    scroll-margin-top: 195px;
+  }
+  #root .career-completion {
+    padding: 16px;
+  }
+}
+@media (max-width: 760px) {
+  #root .career-fields :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  #root .edu-shell .ws-topbar {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+  }
+  #root .edu-shell .ws-topbar > span {
+    grid-column: 2;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #root .edu-shell.edu-selection .ws-topbar > span {
+    grid-column: 1/-1;
+  }
+  #root .edu-shell .ws-topbar > button:not(.ws-menu-toggle),
+  #root .edu-shell .ws-topbar > a,
+  #root .edu-shell .ws-topbar > .edu-selection-profile {
+    grid-column: 1/-1;
+  }
+  #root .edu-shell .ws-topbar > button:not(.ws-menu-toggle) {
+    justify-content: center;
+  }
+  #root .edu-shell .ws-content :is(button, input, select, textarea, a[href]),
+  #root .career-form-section {
+    scroll-margin-top: 255px;
+  }
+}

@@ -746,6 +746,7 @@ public class EducationService {
     v.put("collegeId", a.college);
     v.put("assignedDomain", a.domain);
     v.put("studentCode", student(a) ? find(EduStudent.class, a.student, false).studentCode : null);
+    if (student(a)) v.put("careerProfile", careerProfile(a.student));
     v.put("domains", cards);
     v.put(
         "pendingStudentApprovals",
@@ -787,6 +788,7 @@ public class EducationService {
     v.put("email", s.user.getEmail());
     v.put("createdAt", s.createdAt);
     v.put("rowVersion", s.rowVersion);
+    v.put("careerCompletion", careerProfile(s.id).get("completionPercent"));
     v.put("active", s.user.isEnabled());
     return v;
   }
@@ -1792,6 +1794,7 @@ public class EducationService {
       throw new AccessDeniedException("Only your own profile is available");
     if (domain != null && !domain.isBlank()) domain(a, domain);
     var v = studentView(s);
+    v.put("careerProfile", careerProfile(s.id));
     v.put("work", stats(a, new Filter(s.college.id, domain, s.studentCode, null)));
     v.put(
         "domains",
@@ -1805,6 +1808,146 @@ public class EducationService {
             .map(m -> Map.of("domain", m.domain, "status", m.status))
             .toList());
     return v;
+  }
+
+  public record CareerProfileInput(
+      @NotNull @PositiveOrZero Long expectedVersion,
+      @NotNull @Size(max = 20) @Pattern(regexp = "[+0-9() .-]*") String phone,
+      @NotNull @Size(max = 120) String city,
+      @NotNull @Size(max = 40) @Pattern(regexp = "|D_PHARM|B_PHARM|PHARM_D|M_PHARM|PHD|OTHER")
+          String qualification,
+      @NotNull
+          @Size(max = 30)
+          @Pattern(regexp = "|YEAR_1|YEAR_2|YEAR_3|YEAR_4|YEAR_5|YEAR_6|GRADUATED")
+          String studyYear,
+      @NotNull @Size(max = 4) @Pattern(regexp = "|(?:19|20|21)[0-9]{2}") String graduationYear,
+      @NotNull @Size(max = 120) String specialization,
+      @NotNull @Size(max = 50) String grade,
+      @NotNull @Size(max = 1000) String skills,
+      @NotNull @Size(max = 300) String languages,
+      @NotNull @Size(max = 40) String targetDomain,
+      @NotNull @Size(max = 1500) String careerGoal,
+      @NotNull @Size(max = 200) String preferredLocation,
+      @NotNull @Size(max = 40) @Pattern(regexp = "|EXPLORING|INTERNSHIP|FULL_TIME|HIGHER_STUDIES")
+          String availability,
+      @NotNull @Size(max = 2000) String internship,
+      @NotNull @Size(max = 1500) String certifications,
+      @NotNull @Size(max = 2000) String project,
+      @NotNull @Size(max = 500) String portfolioUrl,
+      @NotNull @Size(max = 500) String linkedinUrl) {}
+
+  private Map<String, Object> careerProfile(Long studentId) {
+    var p = em.find(EduStudentCareerProfile.class, studentId);
+    var v = new LinkedHashMap<String, Object>();
+    v.put("revision", p == null ? 0 : p.revision);
+    v.put("updatedAt", p == null ? null : p.updatedAt);
+    v.put("phone", p == null ? "" : p.phone);
+    v.put("city", p == null ? "" : p.city);
+    v.put("qualification", p == null ? "" : p.qualification);
+    v.put("studyYear", p == null ? "" : p.studyYear);
+    v.put("graduationYear", p == null ? "" : p.graduationYear);
+    v.put("specialization", p == null ? "" : p.specialization);
+    v.put("grade", p == null ? "" : p.grade);
+    v.put("skills", p == null ? "" : p.skills);
+    v.put("languages", p == null ? "" : p.languages);
+    v.put("targetDomain", p == null ? "" : p.targetDomain);
+    v.put("careerGoal", p == null ? "" : p.careerGoal);
+    v.put("preferredLocation", p == null ? "" : p.preferredLocation);
+    v.put("availability", p == null ? "" : p.availability);
+    v.put("internship", p == null ? "" : p.internship);
+    v.put("certifications", p == null ? "" : p.certifications);
+    v.put("project", p == null ? "" : p.project);
+    v.put("portfolioUrl", p == null ? "" : p.portfolioUrl);
+    v.put("linkedinUrl", p == null ? "" : p.linkedinUrl);
+    var core =
+        List.of(
+            "phone",
+            "city",
+            "qualification",
+            "studyYear",
+            "graduationYear",
+            "specialization",
+            "skills",
+            "languages",
+            "targetDomain",
+            "careerGoal",
+            "preferredLocation",
+            "availability");
+    long present = core.stream().filter(k -> !String.valueOf(v.get(k)).isBlank()).count();
+    v.put("completionPercent", Math.round(present * 100.0 / core.size()));
+    v.put("missingFields", core.stream().filter(k -> String.valueOf(v.get(k)).isBlank()).toList());
+    return v;
+  }
+
+  @Transactional
+  public Map<String, Object> saveCareerProfile(String name, CareerProfileInput d) {
+    var a = actor(name);
+    if (!student(a))
+      throw new AccessDeniedException("Only students can update their own career profile");
+    // Owner comes exclusively from the authenticated account. Lock also serializes first creation.
+    var student = find(EduStudent.class, a.student, true);
+    var p = em.find(EduStudentCareerProfile.class, student.id);
+    long revision = p == null ? 0 : p.revision;
+    version(revision, d.expectedVersion);
+    if (!d.phone.isBlank()
+        && (d.phone.replaceAll("[^0-9]", "").length() < 7
+            || d.phone.replaceAll("[^0-9]", "").length() > 15))
+      throw new IllegalArgumentException("Phone must contain 7 to 15 digits");
+    if (!d.graduationYear.isBlank()
+        && (Integer.parseInt(d.graduationYear) < 1950
+            || Integer.parseInt(d.graduationYear) > Year.now().getValue() + 10))
+      throw new IllegalArgumentException(
+          "Graduation year must be between 1950 and ten years from now");
+    if (!d.targetDomain.isBlank()) domains.get(d.targetDomain);
+    for (String link : List.of(d.portfolioUrl, d.linkedinUrl))
+      if (!link.isBlank()) {
+        try {
+          var uri = java.net.URI.create(link);
+          if (!"https".equalsIgnoreCase(uri.getScheme())
+              || uri.getHost() == null
+              || uri.getUserInfo() != null) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException e) {
+          throw new IllegalArgumentException(
+              "Portfolio links must be valid HTTPS URLs without credentials");
+        }
+      }
+    if (!d.linkedinUrl.isBlank()) {
+      var host = java.net.URI.create(d.linkedinUrl).getHost().toLowerCase(Locale.ROOT);
+      if (!host.equals("linkedin.com") && !host.endsWith(".linkedin.com"))
+        throw new IllegalArgumentException("Use a LinkedIn HTTPS profile URL");
+    }
+    boolean creating = p == null;
+    if (creating) {
+      p = new EduStudentCareerProfile();
+      p.studentId = student.id;
+    }
+    p.phone = d.phone.trim();
+    p.city = d.city.trim();
+    p.qualification = d.qualification.trim();
+    p.studyYear = d.studyYear.trim();
+    p.graduationYear = d.graduationYear.trim();
+    p.specialization = d.specialization.trim();
+    p.grade = d.grade.trim();
+    p.skills = d.skills.trim();
+    p.languages = d.languages.trim();
+    p.targetDomain = d.targetDomain.trim();
+    p.careerGoal = d.careerGoal.trim();
+    p.preferredLocation = d.preferredLocation.trim();
+    p.availability = d.availability.trim();
+    p.internship = d.internship.trim();
+    p.certifications = d.certifications.trim();
+    p.project = d.project.trim();
+    p.portfolioUrl = d.portfolioUrl.trim();
+    p.linkedinUrl = d.linkedinUrl.trim();
+    p.revision = revision + 1;
+    p.updatedAt = Instant.now();
+    if (creating) em.persist(p);
+    em.flush();
+    audit.logAccountEvent(
+        "STUDENT_CAREER_PROFILE_UPDATED",
+        name,
+        "student=" + student.id + "; revision=" + p.revision);
+    return myProfile(name);
   }
 
   public Map<String, Object> myProfile(String name) {

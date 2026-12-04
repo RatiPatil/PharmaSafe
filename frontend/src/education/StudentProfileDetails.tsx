@@ -108,7 +108,7 @@ export function StudentProfileDetails({
           Account details
         </span>
       </header>
-      {Boolean(profile.studentCode) && (
+      {Boolean(profile.studentCode) && !profile.careerProfile && (
         <ProfileCompletion
           fullName={String(profile.fullName || "")}
           username={String(profile.username || "")}
@@ -170,9 +170,7 @@ export function StudentProfileDetails({
         </section>
       )}
       <p className="enterprise-profile-guidance">
-        These are your existing account and college details. Contact College
-        Administration for corrections. Basic completeness measures the four
-        displayed account fields; it does not assess career readiness.
+        Contact College Administration to correct your account and college details. Education and career details can be updated in your profile form. Completion describes saved information and does not assess career readiness.
       </p>
     </div>
   );

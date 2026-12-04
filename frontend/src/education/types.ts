@@ -42,6 +42,7 @@ export type Overview = {
   username: string;
   collegeId: number | null;
   assignedDomain: string | null;
+  careerProfile?: import("./StudentCareerProfile").CareerProfile;
   pendingStudentApprovals?: number;
   studentCode: string | null;
   domains: Card[];
@@ -54,6 +55,7 @@ export type Page<T> = {
   page: number;
 };
 export type Student = {
+  careerCompletion?: number;
   id: number;
   studentCode: string;
   collegeId: number;
