@@ -1025,3 +1025,44 @@ html:has(.ws-shell) { scroll-padding-top: 104px; }
   #root .ph-purpose > figure { min-height: 220px; }
   #root .ph-workflow, #root .ph-start { padding: 28px 0; }
 }
+
+/* Homepage information hierarchy: introduction, workspace selection, learning and help. */
+#root .pa-site.pa-home { background: #fff; }
+#root .ph-home-main { max-width: 1208px; padding-top: 28px; }
+#root .ph-home-hero {
+  background: transparent;
+  border: 0;
+  padding: 8px 0 24px;
+  gap: 40px;
+  border-radius: 0;
+}
+#root .ph-home-copy { padding: 0; }
+#root .ph-home-copy .ph-kicker { color: #176d78; margin-bottom: 16px; letter-spacing: .09em; }
+#root .ph-home-copy h1 { font-size: clamp(30px,3vw,42px); line-height: 1.16; }
+#root .ph-home-description { max-width: 450px; font-size: 15px; margin-top: 16px; }
+#root .ph-hero-actions { margin-top: 24px; }
+#root .ph-hero-actions .ph-career-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; min-height: 42px; }
+#root .ph-login-note { color: #52657a; font-size: 12px; line-height: 1.5; margin: 14px 0 0; }
+#root .ph-home-photo { aspect-ratio: 3/2; }
+#root .ph-access-section { padding: 24px 0 12px; border-top: 1px solid #e1e8ee; }
+#root .ph-access-section > h2 { font-size: 19px; margin: 0; font-weight: 650; }
+#root .ph-pathways { margin-top: 14px; }
+#root .ph-pathways article { padding: 16px; gap: 8px; }
+#root .ph-pathways article h3 { margin: 4px 0 0; font-size: 16px; font-weight: 650; }
+#root .ph-pathways article p { margin: 0; font-size: 13px; line-height: 1.55; }
+#root .ph-pathways article a { margin-top: 6px; }
+#root .ph-workflow, #root .ph-start { padding: 30px 0; }
+#root .ph-section-heading h2, #root .ph-purpose h2, #root .ph-start h2 { font-size: 22px; }
+#root .ph-workflow-steps li { background: #f8fafc; }
+#root .ph-purpose { background: #f5f8fa; color: #102a43; border: 1px solid #e1e8ee; }
+#root .ph-purpose-copy :is(h2,h3) { color: #102a43; }
+#root .ph-purpose-copy :is(p,li > svg) { color: #52657a; }
+#root .ph-purpose-copy li { border-color: #dce6ed; }
+#root .ph-home-faq summary { min-height: 42px; }
+@media (max-width: 760px) {
+  #root .ph-home-main { padding-top: 20px; }
+  #root .ph-home-hero { gap: 18px; padding: 4px 0 20px; }
+  #root .ph-home-photo { aspect-ratio: 16/10; }
+  #root .ph-access-section { padding-top: 18px; }
+  #root .ph-pathways article { gap: 6px; }
+}

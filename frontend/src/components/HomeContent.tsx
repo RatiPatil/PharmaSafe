@@ -3,7 +3,6 @@ import {
   ClipboardList,
   FileCheck2,
   GraduationCap,
-  LockKeyhole,
   BriefcaseBusiness,
   ArrowRight,
   ShieldCheck,
@@ -38,34 +37,25 @@ export function HomeContent() {
     <>
       <section className="ph-home-hero" aria-labelledby="home-title">
         <div className="ph-home-copy">
-          <p className="ph-kicker">
-            <span /> PHARMACOVIGILANCE & CAREER DEVELOPMENT
-          </p>
+          <p className="ph-kicker">PHARMACOVIGILANCE & CAREERS</p>
           <h1 id="home-title">
             Safer decisions.
             <br />
             <em>Stronger together.</em>
           </h1>
-          <p className="ph-home-lead">
-            Practical training. Career opportunities.
-          </p>
           <p className="ph-home-description">
-            One platform for pharmacy students, colleges and safety teams to manage learning, review work and connect with employers.
+            Learn through practical pharmacy assignments, manage college training
+            and discover career opportunities in one platform.
           </p>
-          <div className="ph-home-access">
-            <span>
-              <LockKeyhole size={18} />
-            </span>
-            <div>
-              <strong>Choose the right login.</strong>
-              <p>
-                User Login is for students, domain administrators and safety teams.
-                College administrators use College Administration Login.
-              </p>
-            </div>
+          <div className="ph-hero-actions">
+            <a className="ph-career-link" href="#/login">
+              Sign in <ArrowRight size={16}/>
+            </a>
+            <a className="ph-register-link" href="#/students/register">
+              Register as a student <ArrowRight size={16}/>
+            </a>
           </div>
-          <div className="ph-hero-actions"><a className="ph-career-link" href="#/careers"><GraduationCap size={19}/> Explore careers <ArrowUpRight size={16}/></a><a className="ph-register-link" href="#/students/register">Register as a student <ArrowRight size={16}/></a></div>
-
+          <p className="ph-login-note">College administrators and placement accounts have dedicated access below.</p>
         </div>
         <figure className="ph-home-photo">
           <img
@@ -77,18 +67,30 @@ export function HomeContent() {
           />
         </figure>
       </section>
-      <section className="ph-pathways" aria-label="Choose your PharmaSafe workspace">
-        {[{icon:GraduationCap,title:"Student learning",text:"Seven safety domains, structured practical assignments and reviewed evidence.",href:"#/students/register",action:"Register as a student"},{icon:ShieldCheck,title:"College administration",text:"College administration, training progress and secure placement credential issuance.",href:"#/login/college-administration",action:"College administration"},{icon:BriefcaseBusiness,title:"Careers and placement",text:"Placement profile, college opportunities, recruitment activities and applications.",href:"#/careers",action:"Browse placement opportunities"}].map(({icon:Icon,title,text,href,action})=><article key={title}><span><Icon size={23}/></span><h2>{title}</h2><p>{text}</p><a href={href}>{action}<ArrowUpRight size={16}/></a></article>)}
+      <section className="ph-access-section" aria-labelledby="workspace-title">
+        <h2 id="workspace-title">Choose your workspace</h2>
+        <div className="ph-pathways">
+          {[
+            { icon: GraduationCap, title: "Students & safety teams", text: "Open assignments, track learning and manage safety work.", href: "#/login", action: "User login" },
+            { icon: ShieldCheck, title: "College administration", text: "Manage student access, training progress and placement credentials.", href: "#/login/college-administration", action: "College login" },
+            { icon: BriefcaseBusiness, title: "Careers & placement", text: "Explore opportunities, manage recruitment and track applications.", href: "#/careers", action: "Careers portal" },
+          ].map(({ icon: Icon, title, text, href, action }) => (
+            <article key={title}>
+              <span><Icon size={22}/></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <a href={href}>{action}<ArrowUpRight size={16}/></a>
+            </article>
+          ))}
+        </div>
       </section>
       <section className="ph-workflow" aria-labelledby="home-workflow-title">
         <div className="ph-section-heading">
           <div>
-            <p className="ph-kicker">A MORE CONNECTED WAY TO WORK</p>
-            <h2 id="home-workflow-title">Every step has a purpose.</h2>
+            <h2 id="home-workflow-title">How training works</h2>
           </div>
           <p>
-            Keep the work moving, with the context
-            <br className="ph-desktop-break" /> you need at every handoff.
+From assignments to reviewed evidence.
           </p>
         </div>
         <ol className="ph-workflow-steps">
@@ -116,15 +118,11 @@ export function HomeContent() {
           </figcaption>
         </figure>
         <div className="ph-purpose-copy">
-          <p className="ph-kicker">BUILT AROUND PEOPLE</p>
           <h2 id="home-purpose-title">
-            Real work.
-            <br />
-            Meaningful learning.
+Practical skills for pharmacy careers
           </h2>
           <p>
-            A shared platform with a clear place for each person. Your account
-            connects you to your own authorised work and college environment.
+Your account connects you to your authorized college or safety workspace.
           </p>
           <ul>
             <li>
@@ -162,12 +160,10 @@ export function HomeContent() {
       </section>
       <section className="ph-start" aria-labelledby="home-start-title">
         <div>
-          <p className="ph-kicker">BEFORE YOU BEGIN</p>
           <h2 id="home-start-title">
-            Your next step,
-            <br /> made clear.
+Getting started
           </h2>
-          <p>Everything you need to find your way into the right workspace.</p>
+          <p>Find answers to common account and registration questions.</p>
         </div>
         <div className="ph-home-faq">
           <details>
