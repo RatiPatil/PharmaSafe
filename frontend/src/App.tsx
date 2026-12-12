@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { PublicAccess } from './components/PublicAccess';
 
 // The sign-in screen does not download case editors, tables or role workspaces.
+const PlacementWorkspace=lazy(()=>import("./placement/PlacementWorkspace").then(m=>({default:m.PlacementWorkspace})));
 const MeetingWorkspace=lazy(()=>import('./meetings/MeetingWorkspace').then(m=>({default:m.MeetingWorkspace})));
 const EducationWorkspace=lazy(()=>import('./education/EducationWorkspace').then(m=>({default:m.EducationWorkspace})));
 const StudentRegistration=lazy(()=>import('./education/StudentRegistration').then(m=>({default:m.StudentRegistration})));
@@ -26,7 +27,7 @@ const AppContent:React.FC=()=>{
  // Render immediately while session restoration runs in the background. Protected
  // content is still rendered only after the server verifies the current account.
  const employeeRegistration=['#/access/ROLE_CASE_PROCESSOR/register','#/access/ROLE_MEDICAL_REVIEWER/register'].includes(route.split('?')[0]);
- return isAuthenticated&&!employeeRegistration?<WorkspaceLoadBoundary><Suspense fallback={<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB]"><p role="status" className="text-sm text-[#52657A]">Opening your workspace…</p></main>}>{route.startsWith('#/meetings')&&['ROLE_ADMIN','ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')?<MeetingWorkspace/>:education?<EducationWorkspace/>:medical?<MedicalTeamWorkspace/>:processing?<ProcessingTeamWorkspace/>:<RoleWorkspace/>}</Suspense></WorkspaceLoadBoundary>:<PublicAccess/>;
+ return isAuthenticated&&!employeeRegistration?<WorkspaceLoadBoundary><Suspense fallback={<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB]"><p role="status" className="text-sm text-[#52657A]">Opening your workspace…</p></main>}>{((route.startsWith("#/placement")&&["ROLE_ADMIN","ROLE_STUDENT","ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER"].includes(user?.role||""))||["ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER"].includes(user?.role||""))?<PlacementWorkspace/>:route.startsWith('#/meetings')&&['ROLE_ADMIN','ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')?<MeetingWorkspace/>:education?<EducationWorkspace/>:medical?<MedicalTeamWorkspace/>:processing?<ProcessingTeamWorkspace/>:<RoleWorkspace/>}</Suspense></WorkspaceLoadBoundary>:<PublicAccess/>;
 };
 export const App:React.FC=()=> <AuthProvider><ValidatedFields/><AppContent/></AuthProvider>;
 export default App;

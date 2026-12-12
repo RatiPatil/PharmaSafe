@@ -121,6 +121,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/education/student-id","/api/education/register").permitAll()
                 .requestMatchers("/api/meetings/**", "/api/meetings").hasAnyRole("ADMIN","DOMAIN_ADMIN","COLLEGE_ADMIN","STUDENT")
                 .requestMatchers("/api/education/**").hasAnyRole("ADMIN","DOMAIN_ADMIN","COLLEGE_ADMIN","STUDENT")
+                .requestMatchers("/api/placement/**").hasAnyRole("ADMIN","PLACEMENT_OFFICER","RECRUITER","STUDENT")
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/processing-teams/invitations/*", "/api/processing-teams/invitations/code/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/medical-teams/invitations/*","/api/medical-teams/invitations/code/*").permitAll()
                 .requestMatchers("/api/medical-teams/**").hasAnyRole("ADMIN","SCOPED_ADMIN","MEDICAL_TEAM_LEAD","MEDICAL_REVIEWER")

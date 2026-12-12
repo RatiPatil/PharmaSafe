@@ -39,6 +39,7 @@ public class AuthenticationService {
     // Pre-computed BCrypt hash used for timing attack defense when username is not found
     private static final String DUMMY_HASH = "$2a$10$7EqJtq98hPqEX7fNZaFWoO.6VupF1Hk/uYt1l585e1p9/5k6X.fS2";
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private com.pharmasafe.placement.PlacementAccess placementAccess;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
@@ -133,6 +134,7 @@ public class AuthenticationService {
         }
 
         if("ROLE_MEDICAL_TEAM_LEAD".equals(user.getRole())&&medicalTeams!=null&&medicalTeams.findByLeadId(user.getId()).filter(t->t.active).isEmpty())throw new org.springframework.security.access.AccessDeniedException("Medical team is inactive");
+        if(placementAccess!=null&&!placementAccess.enabled(user))throw new org.springframework.security.access.AccessDeniedException("Placement access is inactive");
         if(educationAccess!=null&&!educationAccess.enabled(user))throw new org.springframework.security.access.AccessDeniedException("College or administrator access is inactive");
         if(request.getLoginPortal()!=null){
             if(request.getApplicationRole()!=null||request.getLoginMode()!=null)throw new IllegalArgumentException("Choose one login flow");

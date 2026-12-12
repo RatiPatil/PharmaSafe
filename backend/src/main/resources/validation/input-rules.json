@@ -1403,6 +1403,13 @@
         "SELECTED"
       ]
     },
+    "placement.title": {
+      "max": 160
+    },
+    "placement.email": {
+      "max": 254,
+      "email": true
+    },
     "education.title": {
       "max": 160
     },
