@@ -28,11 +28,11 @@ public class PlacementService {
   public record JobInput(@NotBlank @Size(max=160) String title,@NotBlank String domain,@NotBlank @Pattern(regexp="FULL_TIME|INTERNSHIP") String employmentType,@NotBlank @Size(max=160) String location,@NotNull @Size(max=160) String compensation,@NotBlank @Size(max=5000) String description,@NotBlank @Size(max=3000) String requirements,@Min(1) @Max(10000) int vacancies,@NotNull Instant deadline,boolean allColleges,@NotNull @Size(max=100) Set<@Positive Long> collegeIds){}
   public record ApplyInput(boolean consent,boolean shareTraining,@NotNull @Size(max=2000) String statement){}
   private static final Set<String> DOMAINS=Set.of("ROLE_CASE_PROCESSOR","ROLE_MEDICAL_REVIEWER","ROLE_QUALITY_REVIEWER","ROLE_SAFETY_MANAGER","ROLE_REPORTING_SPECIALIST","ROLE_AUDITOR","ROLE_PV_ANALYST");
-  private long scalar(String sql,Object...args){return db.queryForObject(sql,Long.class,args);}
-  private Long id(Map<String,Object> row,String name){return ((Number)row.get(name)).longValue();}
-  private List<Map<String,Object>> rows(String sql,Object...args){return db.queryForList(sql,args);}
-  private Map<String,Object> one(String sql,Object...args){var list=rows(sql,args);if(list.isEmpty())throw new AccessDeniedException("Placement scope unavailable");return list.get(0);}
-  private Actor actor(String name){
+  long scalar(String sql,Object...args){return db.queryForObject(sql,Long.class,args);}
+  Long id(Map<String,Object> row,String name){return ((Number)row.get(name)).longValue();}
+  List<Map<String,Object>> rows(String sql,Object...args){return db.queryForList(sql,args);}
+  Map<String,Object> one(String sql,Object...args){var list=rows(sql,args);if(list.isEmpty())throw new AccessDeniedException("Placement scope unavailable");return list.get(0);}
+  Actor actor(String name){
     var u=users.findByUsername(name).orElseThrow(()->new AccessDeniedException("Account unavailable"));
     if(!u.isEnabled()||!u.isApproved()||u.isLocked())throw new AccessDeniedException("Account unavailable");
     return switch(u.getRole()){
@@ -43,8 +43,8 @@ public class PlacementService {
       default -> throw new AccessDeniedException("Placement role required");
     };
   }
-  private void role(Actor a,String r){if(!a.role.equals(r))throw new AccessDeniedException("Placement permission required");}
-  private void event(Actor a,String action,long id){db.update("INSERT INTO placement_events(actor_id,action,subject_id) VALUES(?,?,?)",a.id,action,id);}
+  void role(Actor a,String r){if(!a.role.equals(r))throw new AccessDeniedException("Placement permission required");}
+  void event(Actor a,String action,long id){db.update("INSERT INTO placement_events(actor_id,action,subject_id) VALUES(?,?,?)",a.id,action,id);}
   public Map<String,Object> overview(String name){
     var a=actor(name);var data=new LinkedHashMap<String,Object>();data.put("role",a.role);data.put("collegeId",a.college);data.put("companyId",a.company);
     data.put("colleges",a.role.equals("ROLE_ADMIN")||a.company!=null?rows("SELECT id,code,name FROM edu_colleges WHERE active ORDER BY name"):a.college==null?List.of():rows("SELECT id,code,name FROM edu_colleges WHERE id=?",a.college));
@@ -97,7 +97,7 @@ public class PlacementService {
   @Transactional public long apply(String name,long job,ApplyInput d){var a=actor(name);role(a,"ROLE_STUDENT");if(!d.consent)throw new IllegalArgumentException("Explicit application consent required");
     one("SELECT j.id FROM placement_jobs j JOIN placement_companies c ON c.id=j.company_id WHERE j.id=? AND j.status='OPEN' AND j.deadline>CURRENT_TIMESTAMP AND c.status='VERIFIED' AND (j.all_colleges OR EXISTS(SELECT 1 FROM placement_job_colleges pc WHERE pc.job_id=j.id AND pc.college_id=?)) FOR UPDATE OF j",job,a.college);
     if(scalar("SELECT count(*) FROM placement_applications WHERE job_id=? AND student_id=?",job,a.student)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"An application already exists");
-    long id=scalar("INSERT INTO placement_applications(job_id,student_id,college_id,share_training,statement) VALUES(?,?,?,?,?) RETURNING id",job,a.student,a.college,d.shareTraining,d.statement.trim());event(a,"APPLICATION_CREATED",id);return id;
+    long id=scalar("INSERT INTO placement_applications(job_id,student_id,college_id,share_training,statement) VALUES(?,?,?,?,?) RETURNING id",job,a.student,a.college,d.shareTraining,d.statement.trim());event(a,"APPLICATION_CREATED",id);db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT r.user_id,'APPLICATION','A new candidate application was received.' FROM placement_jobs j JOIN placement_recruiters r ON r.company_id=j.company_id WHERE j.id=? AND r.active",job);return id;
   }
-  @Transactional public void withdraw(String name,long id){var a=actor(name);role(a,"ROLE_STUDENT");if(db.update("UPDATE placement_applications SET status='WITHDRAWN',withdrawn_at=CURRENT_TIMESTAMP WHERE id=? AND student_id=? AND status='APPLIED'",id,a.student)!=1)throw new AccessDeniedException("Application unavailable");event(a,"APPLICATION_WITHDRAWN",id);}
+  @Transactional public void withdraw(String name,long id){var a=actor(name);role(a,"ROLE_STUDENT");if(db.update("UPDATE placement_applications SET status='WITHDRAWN',withdrawn_at=CURRENT_TIMESTAMP WHERE id=? AND student_id=? AND status='APPLIED' AND NOT EXISTS(SELECT 1 FROM placement_offers o JOIN placement_offer_responses r ON r.offer_id=o.id WHERE o.application_id=placement_applications.id AND r.decision='ACCEPTED')",id,a.student)!=1)throw new AccessDeniedException("Application unavailable");event(a,"APPLICATION_WITHDRAWN",id);}
 }

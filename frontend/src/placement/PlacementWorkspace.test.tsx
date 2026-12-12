@@ -6,7 +6,7 @@ vi.mock("../config/api",()=>({apiRequest:m.api}));
 vi.mock("../context/AuthContext",()=>({useAuth:()=>({user:{role:m.role,username:"student"},logout:m.logout})}));
 const job={id:4,title:"PV internship",company_name:"Training employer",domain:"ROLE_PV_ANALYST",employment_type:"INTERNSHIP",location:"Pune",compensation:"",description:"Training vacancy",requirements:"Pharmacy qualification",vacancies:1,deadline:"2030-01-01",status:"OPEN"};
 const base={role:"ROLE_STUDENT",collegeId:1,companyId:null,colleges:[],companies:[],jobs:[job],applications:[],passport:[{domain:"ROLE_PV_ANALYST",completed:3}]};
-beforeEach(()=>{m.role="ROLE_STUDENT";m.api.mockReset();m.api.mockResolvedValue(base)});
+beforeEach(()=>{window.history.replaceState(null,"","/");m.role="ROLE_STUDENT";m.api.mockReset();m.api.mockResolvedValue(base)});
 it("shows database job records and requires explicit application consent",async()=>{
  render(<PlacementWorkspace/>);await screen.findByText("Recent opportunities");fireEvent.click(screen.getByRole("button",{name:"Opportunities",exact:true}));fireEvent.click(screen.getByRole("button",{name:"View details"}));
  const consent=screen.getByRole("checkbox",{name:/I agree to share/});expect(consent).toBeRequired();

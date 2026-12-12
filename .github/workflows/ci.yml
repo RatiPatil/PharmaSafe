@@ -68,6 +68,19 @@ jobs:
   backend-ci:
     name: Backend Test & Packaging
     runs-on: ubuntu-22.04
+    services:
+      placement-postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: pharmasafe_placement_test
+          POSTGRES_PASSWORD: placement-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pharmasafe_placement_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -84,6 +97,11 @@ jobs:
 
       - name: Execute Backend Tests
         run: mvn -B clean test
+
+      - name: Verify real PostgreSQL placement lifecycle
+        env:
+          PLACEMENT_PG_TEST: "true"
+        run: mvn -B -Dtest=PlacementPostgresIntegrationTest test
 
       - name: Archive synthetic PDF layout samples
         uses: actions/upload-artifact@v4

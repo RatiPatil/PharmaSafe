@@ -393,3 +393,6 @@ Super Admin, Domain Admin, College Administration and students have a **Meetings
 ## Structured domain work and quantitative PV review
 
 [INDUSTRY_WORKFLOWS.md](INDUSTRY_WORKFLOWS.md) explains the versioned seven-domain workbenches, final-submission checks, saved inputs/calculated outputs, PV PRR/ROR calculations and frozen clinical cohort analysis. New assignment forms enable structured work by default; existing assignments and report files retain their original requirements and evidence. V27 adds versioned JSONB snapshots without replacing identity, task or report tables.
+
+## PharmaSafe Careers — placement management
+See [Placement module end-to-end report](docs/PLACEMENT_MODULE_REPORT.md) and [Placement foundation (V30)](docs/PLACEMENT_FOUNDATION.md) for the database model, role scopes, recruitment lifecycle, operating steps, verification and release boundaries.
