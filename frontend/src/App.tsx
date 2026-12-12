@@ -30,8 +30,8 @@ const AppContent:React.FC=()=>{
  if((route.startsWith("#/careers")||route.startsWith("#/placement")&&(!isAuthenticated||user?.role==="ROLE_STUDENT"))&&!placementRole)return <WorkspaceLoadBoundary><Suspense fallback={<main role="status">Opening Careers…</main>}><CareersPortal/></Suspense></WorkspaceLoadBoundary>;
  const education=['ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/education'));
  if(route.split('?')[0]==='#/students/register')return <WorkspaceLoadBoundary><Suspense fallback={<main><p role="status">Opening student registration…</p></main>}><StudentRegistration/></Suspense></WorkspaceLoadBoundary>;
- const medical=user?.role==='ROLE_MEDICAL_TEAM_LEAD'||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/medical-teams'))||(!route.startsWith('#/workspace')&&!!user?.medicalTeamId);
- const processing=user?.role==='ROLE_CASE_TEAM_LEAD'||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/processing-teams'))||(!route.startsWith('#/workspace')&&(!!user?.processingTeamId));
+ const medical=user?.role==='ROLE_MEDICAL_TEAM_LEAD'||((user?.role==='ROLE_ADMIN'||(user?.role==='ROLE_SCOPED_ADMIN'&&user.managedRole==='ROLE_MEDICAL_REVIEWER'))&&route.startsWith('#/medical-teams'))||(!route.startsWith('#/workspace')&&!!user?.medicalTeamId);
+ const processing=user?.role==='ROLE_CASE_TEAM_LEAD'||((user?.role==='ROLE_ADMIN'||(user?.role==='ROLE_SCOPED_ADMIN'&&user.managedRole==='ROLE_CASE_PROCESSOR'))&&route.startsWith('#/processing-teams'))||(!route.startsWith('#/workspace')&&(!!user?.processingTeamId));
  // Render immediately while session restoration runs in the background. Protected
  // content is still rendered only after the server verifies the current account.
  const employeeRegistration=['#/access/ROLE_CASE_PROCESSOR/register','#/access/ROLE_MEDICAL_REVIEWER/register'].includes(route.split('?')[0]);
