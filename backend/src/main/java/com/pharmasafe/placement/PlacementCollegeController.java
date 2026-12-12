@@ -8,6 +8,12 @@ import org.springframework.web.bind.annotation.*;
 public class PlacementCollegeController {
  private final PlacementCredentials credentials;private final PlacementService placement;
  public PlacementCollegeController(PlacementCredentials credentials,PlacementService placement){this.credentials=credentials;this.placement=placement;}
+ public record CredentialBatch(@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max=50) List<@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Long> studentIds,boolean resetExisting){}
+ @GetMapping("/credentials") public List<Map<String,Object>> credentialStudents(Authentication a,@RequestParam(defaultValue="") String search,@RequestParam(defaultValue="0") int page){if(search.length()>100)throw new IllegalArgumentException("Search too long");return credentials.issuanceDirectory(a.getName(),search,page);}
+ @PostMapping("/credentials/pdf") public org.springframework.http.ResponseEntity<byte[]> credentialPdf(Authentication a,@Valid @RequestBody CredentialBatch batch)throws java.io.IOException{
+   byte[] pdf=credentials.issuePdf(a.getName(),batch.studentIds(),batch.resetExisting());
+   return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).header("Content-Disposition","attachment; filename=pharmasafe-placement-credentials.pdf").contentType(org.springframework.http.MediaType.APPLICATION_PDF).body(pdf);
+ }
  @GetMapping("/students") public List<Map<String,Object>> students(Authentication a,@RequestParam(defaultValue="") String search,@RequestParam(defaultValue="0") int page){if(search.length()>100)throw new IllegalArgumentException("Search too long");return credentials.directory(a.getName(),search,page);}
  @GetMapping("/students/{id}") public Map<String,Object> student(Authentication a,@PathVariable long id){return credentials.student(a.getName(),id);}
  @PostMapping("/students/{id}/issue") public org.springframework.http.ResponseEntity<Map<String,Object>> issue(Authentication a,@PathVariable long id){return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(credentials.issue(a.getName(),id));}

@@ -48,6 +48,25 @@ class PlacementPostgresIntegrationTest {
     write(()->{base.verify("placement-test-root",company);base.verify("placement-test-root",otherCompany);});
     db.update("INSERT INTO placement_officers(user_id,college_id,appointed_by) VALUES(?,?,?),(?,?,?)",officer,ca,admin,otherOfficer,cb,admin);
     db.update("INSERT INTO placement_recruiters(user_id,company_id,appointed_by) VALUES(?,?,?),(?,?,?)",recruiter,company,admin,otherRecruiter,otherCompany,admin);
+    long localAdmin=user("placement-test-college-admin","ROLE_COLLEGE_ADMIN");
+    db.update("INSERT INTO edu_college_admins(user_id,college_id,active,assigned_at) VALUES(?,?,TRUE,CURRENT_TIMESTAMP)",localAdmin,ca);
+    long studentId=id("SELECT id FROM edu_students WHERE user_id=?",su),otherId=id("SELECT id FROM edu_students WHERE user_id=?",otherSu);
+    long extraUser=user("placement-test-extra-student","ROLE_STUDENT"),extraId=student(extraUser,ca,"LIFE-A-0002","c".repeat(64));
+    var credentials=new PlacementCredentials(db,users,new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(),mock(com.pharmasafe.service.AccessRateLimiter.class),base);
+    assertEquals(2,credentials.issuanceDirectory("placement-test-college-admin","",0).size());
+    assertThrows(AccessDeniedException.class,()->transaction(()->{try{return credentials.issuePdf("placement-test-college-admin",List.of(studentId,otherId),false);}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}}));
+    assertEquals(0L,id("SELECT count(*) FROM placement_student_credentials"));
+    byte[] packet=transaction(()->{try{return credentials.issuePdf("placement-test-college-admin",List.of(studentId,extraId),false);}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}});
+    try(var pdf=org.apache.pdfbox.Loader.loadPDF(packet)){
+      assertEquals(2,pdf.getNumberOfPages());var reader=new org.apache.pdfbox.text.PDFTextStripper();reader.setStartPage(1);reader.setEndPage(1);
+      String first=reader.getText(pdf);assertTrue(first.contains("CAREER-LIFE-A-0001"));assertTrue(first.contains("placement-test-student"));assertFalse(first.contains("CAREER-LIFE-A-0002"));
+      String password=java.util.regex.Pattern.compile("P![A-Za-z0-9_-]{24}").matcher(first).results().findFirst().orElseThrow().group();
+      var login=transaction(()->credentials.authenticate("CAREER-LIFE-A-0001",password,"127.0.0.1"));assertEquals(su,login.user().getId().longValue());
+      assertTrue(credentials.sessionValid(su,login.revision()));
+      assertThrows(org.springframework.web.server.ResponseStatusException.class,()->transaction(()->{try{return credentials.issuePdf("placement-test-college-admin",List.of(studentId),false);}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}}));
+      transaction(()->{try{return credentials.issuePdf("placement-test-college-admin",List.of(studentId),true);}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}});
+      assertFalse(credentials.sessionValid(su,login.revision()));
+    }
     Instant tomorrow=Instant.now().plusSeconds(86400),later=tomorrow.plusSeconds(86400);
     long job=transaction(()->base.createJob("placement-test-recruiter",new PlacementService.JobInput("PV internship","ROLE_PV_ANALYST","INTERNSHIP","Pune","Training stipend","Synthetic role","Pharmacy study",2,later,false,Set.of(ca))));
     assertThrows(AccessDeniedException.class,()->transaction(()->base.apply("placement-test-other-student",job,new PlacementService.ApplyInput(true,false,""))));

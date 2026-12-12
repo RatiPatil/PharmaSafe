@@ -34,13 +34,40 @@ public class PlacementCredentials {
   }
   @Transactional(readOnly=true)
   public boolean sessionValid(long userId,long revision){return db.queryForObject("SELECT count(*) FROM placement_student_credentials p JOIN edu_students s ON s.id=p.student_id JOIN edu_colleges c ON c.id=p.college_id WHERE s.user_id=? AND p.revision=? AND p.active AND p.failed_attempts<3 AND c.active",Long.class,userId,revision)>0;}
+  private PlacementService.Actor issuer(String name){
+    var u=users.findByUsername(name).orElseThrow(()->new AccessDeniedException("Account unavailable"));
+    if(!u.isEnabled()||!u.isApproved()||u.isLocked())throw new AccessDeniedException("Account unavailable");
+    if("ROLE_COLLEGE_ADMIN".equals(u.getRole())){
+      var scope=placement.one("SELECT a.college_id FROM edu_college_admins a JOIN edu_colleges c ON c.id=a.college_id WHERE a.user_id=? AND a.active AND c.active",u.getId());
+      return new PlacementService.Actor(u.getId(),u.getRole(),placement.id(scope,"college_id"),null,null);
+    }
+    var a=placement.actor(name);placement.role(a,"ROLE_PLACEMENT_OFFICER");return a;
+  }
+  @Transactional(readOnly=true)
+  public List<Map<String,Object>> issuanceDirectory(String name,String search,int page){
+    var a=issuer(name);String term="%"+search.trim().toLowerCase(Locale.ROOT)+"%";
+    return placement.rows("SELECT s.id,s.student_code,u.full_name,p.login_id,p.active,p.failed_attempts,(u.enabled AND u.account_status='APPROVED' AND NOT u.locked) AS eligible FROM edu_students s JOIN users u ON u.id=s.user_id LEFT JOIN placement_student_credentials p ON p.student_id=s.id WHERE s.college_id=? AND (lower(s.student_code) LIKE ? OR lower(COALESCE(u.full_name,'')) LIKE ?) ORDER BY s.id LIMIT 50 OFFSET ?",a.college(),term,term,Math.max(0,Math.min(page,10000))*50);
+  }
   @Transactional
   public Map<String,Object> issue(String name,long student){
-    var a=placement.actor(name);placement.role(a,"ROLE_PLACEMENT_OFFICER");
-    var row=placement.one("SELECT s.student_code FROM edu_students s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.college_id=? AND u.enabled AND u.account_status='APPROVED' AND NOT u.locked FOR UPDATE OF s",student,a.college());
+    var a=placement.actor(name);placement.role(a,"ROLE_PLACEMENT_OFFICER");return issueOne(a,student,true);
+  }
+  private Map<String,Object> issueOne(PlacementService.Actor a,long student,boolean resetExisting){
+    var row=placement.one("SELECT s.student_code,u.full_name,c.name AS college_name FROM edu_students s JOIN users u ON u.id=s.user_id JOIN edu_colleges c ON c.id=s.college_id WHERE s.id=? AND s.college_id=? AND u.enabled AND u.account_status='APPROVED' AND NOT u.locked AND c.active FOR UPDATE OF s",student,a.college());
+    if(!resetExisting&&placement.scalar("SELECT count(*) FROM placement_student_credentials WHERE student_id=?",student)>0)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"A selected student already has placement credentials. Use explicit reset to issue a replacement.");
     String login="CAREER-"+row.get("student_code");byte[] bytes=new byte[18];random.nextBytes(bytes);String password="P!"+Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     db.update("INSERT INTO placement_student_credentials(student_id,college_id,login_id,password_hash,issued_by) VALUES(?,?,?,?,?) ON CONFLICT(student_id) DO UPDATE SET password_hash=EXCLUDED.password_hash,active=TRUE,revision=placement_student_credentials.revision+1,failed_attempts=0,issued_by=EXCLUDED.issued_by,issued_at=CURRENT_TIMESTAMP",student,a.college(),login,encoder.encode(password),a.id());
-    placement.event(a,"STUDENT_PLACEMENT_CREDENTIAL_ISSUED",student);return Map.of("loginId",login,"initialPassword",password);
+    placement.event(a,"STUDENT_PLACEMENT_CREDENTIAL_ISSUED",student);
+    return Map.of("loginId",login,"initialPassword",password,"studentName",Objects.toString(row.get("full_name"),row.get("student_code").toString()),"studentCode",row.get("student_code"),"collegeName",row.get("college_name"));
+  }
+  @Transactional(rollbackFor=java.io.IOException.class)
+  public byte[] issuePdf(String name,List<Long> ids,boolean resetExisting) throws java.io.IOException{
+    var a=issuer(name);
+    if(ids==null||ids.isEmpty()||ids.size()>50||ids.stream().anyMatch(id->id==null||id<=0)||new HashSet<>(ids).size()!=ids.size())throw new IllegalArgumentException("Select 1 to 50 distinct students");
+    // Stable lock order avoids concurrent batch deadlocks; any invalid row rolls back the entire batch.
+    var receipts=new ArrayList<Map<String,Object>>();
+    for(long id:ids.stream().sorted().toList())receipts.add(issueOne(a,id,resetExisting));
+    return PlacementCredentialPdf.render(receipts);
   }
   @Transactional public void revoke(String name,long student){var a=placement.actor(name);placement.role(a,"ROLE_PLACEMENT_OFFICER");if(db.update("UPDATE placement_student_credentials SET active=FALSE,revision=revision+1,issued_by=? WHERE student_id=? AND college_id=? AND active",a.id(),student,a.college())!=1)throw new AccessDeniedException("Credential unavailable");placement.event(a,"STUDENT_PLACEMENT_CREDENTIAL_REVOKED",student);}
   @Transactional(readOnly=true) public List<Map<String,Object>> directory(String name,String search,int page){

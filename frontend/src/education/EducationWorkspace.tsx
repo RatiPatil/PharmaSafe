@@ -1,3 +1,4 @@
+import { PlacementCredentialIssuer } from "../placement/PlacementCredentialIssuer";
 import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { CareerCompletion, type CareerProfile } from "./StudentCareerProfile";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
@@ -91,7 +92,7 @@ function location() {
     domain: match?.[1] || "",
     section:
       match?.[2] ||
-      (hash === "#/education/profile" ? "profile" : hash === "#/education/colleges"
+      (hash === "#/education/placement-credentials" ? "placement-credentials" : hash === "#/education/profile" ? "profile" : hash === "#/education/colleges"
         ? "colleges"
         : hash === "#/education/reports"
           ? "reports"
@@ -226,7 +227,7 @@ export function EducationWorkspace() {
     window.location.hash =
       section === "home"
         ? "/education"
-        : section === "profile" && student && !code ? "/education/profile" : ["colleges", "reports"].includes(section) && !code
+        : section === "profile" && student && !code ? "/education/profile" : ["colleges", "reports", "placement-credentials"].includes(section) && !code
           ? `/education/${section}`
           : `/education/${code}/${section}`;
   };
@@ -296,7 +297,7 @@ export function EducationWorkspace() {
   }, [user?.role]);
   useEffect(() => {
     const tick = setInterval(() => {
-      if (selected === null && !dirtyRef.current && pendingReads.current === 0 && document.visibilityState === "visible" && !["profile","settings","reports"].includes(route.section)) setPoll(v=>v+1);
+      if (selected === null && !dirtyRef.current && pendingReads.current === 0 && document.visibilityState === "visible" && !["profile","settings","reports","placement-credentials"].includes(route.section)) setPoll(v=>v+1);
     }, 15000);
     return () => clearInterval(tick);
   }, [pendingReads, route.section, selected]);
@@ -532,6 +533,7 @@ export function EducationWorkspace() {
             >
               <GraduationCap size={17} /> All seven domains
             </button>
+            {user?.role === "ROLE_COLLEGE_ADMIN" && <button onClick={()=>go("placement-credentials","")} aria-current={route.section==="placement-credentials"?"page":undefined}><FileCheck size={17}/> Placement credentials</button>}
             {root && (
               <button
                 onClick={() => go("colleges", "")}
@@ -650,6 +652,7 @@ export function EducationWorkspace() {
               {globalReports ? "All seven domains" : "Reports across domains"}
             </button>
           )}
+          {user?.role==="ROLE_COLLEGE_ADMIN" && <button className="ws-secondary" onClick={()=>go(route.section==="placement-credentials"?"home":"placement-credentials","")}><FileCheck size={16}/> {route.section==="placement-credentials"?"All seven domains":"Placement credentials"}</button>}
           {(student || root) && <a className="ws-secondary" href={student?"#/careers":"#/placement"} onClick={e=>{if(!leave())e.preventDefault();else {dirtyRef.current=false;setDirty(false);}}}><GraduationCap size={16}/> Careers & placement</a>}
           <a
             className="ws-secondary"
@@ -681,7 +684,7 @@ export function EducationWorkspace() {
             <div>
               <p className="ws-eyebrow">CONNECTED DOMAIN LEARNING</p>
               <h1>
-                {route.section === "profile" ? (student ? "Student profile" : "My account") : route.section === "home"
+                {route.section === "placement-credentials" ? "Placement credentials" : route.section === "profile" ? (student ? "Student profile" : "My account") : route.section === "home"
                   ? title
                   : globalReports
                     ? "Reports & insights"
@@ -723,6 +726,8 @@ export function EducationWorkspace() {
               <p>Check your connection and account access, then retry.</p>
               <button onClick={reload}>Retry loading workspace</button>
             </section>
+          ) : route.section === "placement-credentials" && user?.role==="ROLE_COLLEGE_ADMIN" ? (
+            <PlacementCredentialIssuer/>
           ) : route.section === "home" ? (
             <>
               {!selectionScreen && (

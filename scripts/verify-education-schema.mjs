@@ -191,6 +191,12 @@ try{
  const localApp=(await db.query(appSql.replace(`VALUES(${job},`,`VALUES(${localJob},`))).rows[0].id;
  await assert.rejects(db.exec(`INSERT INTO placement_stage_events(application_id,stage,note,recorded_by) VALUES(${localApp},'SCREENING','wrong publisher',${recruiter})`),e=>e.code==='23514');
  await db.exec(`INSERT INTO placement_stage_events(application_id,stage,note,recorded_by) VALUES(${localApp},'SCREENING','college review',${officer})`);
+ // V33: academic college admin may issue credentials in their own college only.
+ await assert.rejects(db.exec(`UPDATE placement_student_credentials SET issued_by=${await uid('edu-beta')},revision=revision+1 WHERE student_id=${studentId}`),e=>e.code==='23514');
+ await db.exec(`UPDATE placement_student_credentials SET issued_by=${await uid('edu-alpha')},revision=revision+1 WHERE student_id=${studentId}`);
+ await assert.rejects(db.exec(`UPDATE placement_student_credentials SET issued_by=${officer} WHERE student_id=${studentId}`),e=>e.code==='23514');
+ await db.exec(credentialSql(otherId,cb,await uid('edu-beta'),'CAREER-TEST-2'));
+ console.log('PASS V33 academic college administrator credential scope and immutable issuer without revision');
  console.log('PASS V32 college-led placements: scoped credentials, fixed credential identity and revision, private company, campus audience and recruitment publisher');
  console.log('PASS V31 lifecycle: campus invitation, reviewer scope, immutable assessment, interview participation, accepted offer, verified career outcome, versioned resume consent, saved jobs');
  console.log('PASS V30 placement: verified company, role scope, restricted college audience, unique consent applications, withdrawal, immutable audit and RLS');

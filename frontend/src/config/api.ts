@@ -166,11 +166,13 @@ export async function apiRequest<T>(path: string, method = 'GET', body?: unknown
 }
 
 /** Download a session-authorized PDF without exposing a public document URL. */
-export async function downloadPdf(path: string, fileName: string): Promise<void> {
+export async function downloadPdf(path: string, fileName: string, body?: unknown): Promise<void> {
+  const token=body===undefined?null:await refreshCsrfToken();
+  if(body!==undefined&&!token)throw new ApiError('Could not verify request security. Refresh and try again.',403);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(getApiUrl(path), { credentials: 'include', signal: controller.signal, headers: { Accept: 'application/pdf' } });
+    const response = await fetch(getApiUrl(path), { credentials: 'include', signal: controller.signal, headers: { Accept: 'application/pdf', ...(body===undefined?{}:{'Content-Type':'application/json','X-XSRF-TOKEN':token!}) }, ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body),cache:'no-store'}) });
     if (response.status === 401) {
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       throw new ApiError('Your session expired. Sign in again to download the document.', 401);
@@ -181,6 +183,6 @@ export async function downloadPdf(path: string, fileName: string): Promise<void>
     const url = URL.createObjectURL(blob);const anchor = document.createElement('a');anchor.href = url;anchor.download = fileName;document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    throw new ApiError(controller.signal.aborted ? 'The PDF download timed out. Download the archived copy again.' : 'Could not download the PDF. Check your connection and retry from the archive.', 0);
+    throw new ApiError(body!==undefined ? 'Credential download could not be confirmed. Refresh the student list before deciding whether to reset credentials.' : controller.signal.aborted ? 'The PDF download timed out. Download the archived copy again.' : 'Could not download the PDF. Check your connection and retry from the archive.', 0);
   } finally { clearTimeout(timer); }
 }
