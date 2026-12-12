@@ -72,7 +72,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, com.pharmasafe.repository.UserRepository users, com.pharmasafe.administration.AdministrativeAudit administrativeAudit) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, com.pharmasafe.repository.UserRepository users, com.pharmasafe.administration.AdministrativeAudit administrativeAudit, com.pharmasafe.placement.PlacementCredentials placementCredentials) throws Exception {
         CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
         // Resolve tokens only when a mutation or /auth/csrf needs one. Eager
         // token creation on concurrent anonymous GETs races their Set-Cookie
@@ -87,7 +87,7 @@ public class SecurityConfig {
             }
         });
 
-        http.addFilterBefore(new com.pharmasafe.security.CurrentAccountFilter(users),
+        http.addFilterBefore(new com.pharmasafe.security.CurrentAccountFilter(users,placementCredentials),
                 org.springframework.security.web.access.intercept.AuthorizationFilter.class);
         http
             .cors(Customizer.withDefaults())
@@ -121,7 +121,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/education/student-id","/api/education/register").permitAll()
                 .requestMatchers("/api/meetings/**", "/api/meetings").hasAnyRole("ADMIN","DOMAIN_ADMIN","COLLEGE_ADMIN","STUDENT")
                 .requestMatchers("/api/education/**").hasAnyRole("ADMIN","DOMAIN_ADMIN","COLLEGE_ADMIN","STUDENT")
-                .requestMatchers("/api/placement/**").hasAnyRole("ADMIN","PLACEMENT_OFFICER","RECRUITER","STUDENT")
+                .requestMatchers("/api/placement/**").hasAnyRole("ADMIN","PLACEMENT_OFFICER","RECRUITER","PLACEMENT_STUDENT")
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/processing-teams/invitations/*", "/api/processing-teams/invitations/code/*").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/medical-teams/invitations/*","/api/medical-teams/invitations/code/*").permitAll()
                 .requestMatchers("/api/medical-teams/**").hasAnyRole("ADMIN","SCOPED_ADMIN","MEDICAL_TEAM_LEAD","MEDICAL_REVIEWER")

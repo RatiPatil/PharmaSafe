@@ -32,7 +32,7 @@ public class PlacementWorkflowService {
   private record Scope(String sql,Object[] args){}
   private Scope scope(PlacementService.Actor a){
     if(a.student()!=null)return new Scope("a.student_id=?",new Object[]{a.student()});
-    if(a.company()!=null)return new Scope("j.company_id=? AND a.status='APPLIED'",new Object[]{a.company()});
+    if(a.company()!=null)return new Scope("j.company_id=? AND j.college_owner_id IS NULL AND a.status='APPLIED'",new Object[]{a.company()});
     if(a.college()!=null)return new Scope("a.college_id=?",new Object[]{a.college()});
     return new Scope("1=1",new Object[]{});
   }
@@ -41,10 +41,14 @@ public class PlacementWorkflowService {
   }
   private boolean privateDetails(PlacementService.Actor a){return a.student()!=null||a.company()!=null;}
   private void activeApp(PlacementService.Actor a,long app){
-    if(a.company()!=null)p.one("SELECT a.id FROM placement_applications a JOIN placement_jobs j ON j.id=a.job_id WHERE a.id=? AND j.company_id=? AND a.status='APPLIED' FOR UPDATE OF a",app,a.company());
+    if(a.company()!=null)p.one("SELECT a.id FROM placement_applications a JOIN placement_jobs j ON j.id=a.job_id WHERE a.id=? AND j.company_id=? AND j.college_owner_id IS NULL AND a.status='APPLIED' FOR UPDATE OF a",app,a.company());
+    else if(a.role().equals("ROLE_PLACEMENT_OFFICER"))p.one("SELECT a.id FROM placement_applications a JOIN placement_jobs j ON j.id=a.job_id WHERE a.id=? AND j.college_owner_id=? AND a.college_id=? AND a.status='APPLIED' FOR UPDATE OF a",app,a.college(),a.college());
     else if(a.student()!=null)p.one("SELECT id FROM placement_applications WHERE id=? AND student_id=? AND status='APPLIED' FOR UPDATE",app,a.student());
     else throw new AccessDeniedException("Active applicant or company required");
   }
+  private void publisher(PlacementService.Actor a){if(a.company()==null&&!a.role().equals("ROLE_PLACEMENT_OFFICER"))throw new AccessDeniedException("Owning placement publisher required");}
+  private boolean officer(PlacementService.Actor a){return a.role().equals("ROLE_PLACEMENT_OFFICER");}
+  private String privateField(PlacementService.Actor a,String column,String alias){return privateDetails(a)?","+column+" AS "+alias:officer(a)?",CASE WHEN j.college_owner_id=a.college_id AND a.status='APPLIED' THEN "+column+" END AS "+alias:"";}
   private long linked(PlacementService.Actor a,String sql,long id){
     long app=p.id(p.one(sql,id),"application_id");activeApp(a,app);return app;
   }
@@ -56,19 +60,19 @@ public class PlacementWorkflowService {
   }
   public Map<String,Object> overview(String name){
     var a=p.actor(name);boolean detail=privateDetails(a);var result=new LinkedHashMap<String,Object>();
-    String drive="SELECT d.id,d.job_id,d.title,d.mode,d.starts_at,d.ends_at,c.name AS company_name,ec.name AS college_name,pc.college_id,pc.status,dc.reason AS cancellation_reason"+((a.student()!=null||a.company()!=null||a.college()!=null)?",d.venue,d.instructions":"")+" FROM placement_drives d JOIN placement_jobs j ON j.id=d.job_id JOIN placement_companies c ON c.id=j.company_id JOIN placement_drive_colleges pc ON pc.drive_id=d.id JOIN edu_colleges ec ON ec.id=pc.college_id LEFT JOIN placement_drive_cancellations dc ON dc.drive_id=d.id";
-    result.put("drives",a.company()!=null?p.rows(drive+" WHERE j.company_id=? ORDER BY d.starts_at DESC,pc.college_id LIMIT 100",a.company()):a.student()!=null?p.rows(drive+" WHERE pc.college_id=? AND pc.status='CONFIRMED' AND c.status='VERIFIED' AND ec.active ORDER BY d.starts_at DESC LIMIT 100",a.college()):a.college()!=null?p.rows(drive+" WHERE pc.college_id=? AND c.status='VERIFIED' ORDER BY d.starts_at DESC LIMIT 100",a.college()):p.rows(drive+" ORDER BY d.starts_at DESC LIMIT 100"));
-    result.put("stages",scoped(a,"SELECT x.id,x.application_id,x.stage,x.created_at,j.title,c.name AS company_name"+(detail?",x.note":"")+" FROM placement_stage_events x"+JOINS+"x.application_id"+JOB,"x.id DESC"));
-    result.put("assessments",scoped(a,"SELECT x.id,x.application_id,x.title,x.deadline,j.title AS job_title,c.name AS company_name,r.submitted_at"+(detail?",x.instructions,r.response,rv.feedback":"")+" FROM placement_assessments x"+JOINS+"x.application_id"+JOB+" LEFT JOIN placement_assessment_responses r ON r.assessment_id=x.id LEFT JOIN placement_assessment_reviews rv ON rv.assessment_id=x.id","x.id DESC"));
-    result.put("interviews",scoped(a,"SELECT x.id,x.application_id,x.round_name,x.starts_at,x.duration_minutes,x.mode,j.title,c.name AS company_name,COALESCE((SELECT r.action FROM placement_interview_responses r WHERE r.interview_id=x.id ORDER BY r.id DESC LIMIT 1),'SCHEDULED') AS status"+(detail?",x.venue,x.instructions":"")+" FROM placement_interviews x"+JOINS+"x.application_id"+JOB,"x.id DESC"));
-    result.put("offers",scoped(a,"SELECT x.id,x.application_id,x.role_title,x.response_deadline,x.expected_joining,c.name AS company_name,j.employment_type,COALESCE(r.decision,'PENDING') AS decision"+(detail?",x.compensation,x.location,x.terms":"")+" FROM placement_offers x"+JOINS+"x.application_id"+JOB+" LEFT JOIN placement_offer_responses r ON r.offer_id=x.id","x.id DESC"));
+    String drive="SELECT d.id,d.job_id,d.title,d.mode,d.starts_at,d.ends_at,c.name AS company_name,ec.name AS college_name,pc.college_id,pc.status,j.college_owner_id,dc.reason AS cancellation_reason"+((a.student()!=null||a.company()!=null||a.college()!=null)?",d.venue,d.instructions":"")+" FROM placement_drives d JOIN placement_jobs j ON j.id=d.job_id JOIN placement_companies c ON c.id=j.company_id JOIN placement_drive_colleges pc ON pc.drive_id=d.id JOIN edu_colleges ec ON ec.id=pc.college_id LEFT JOIN placement_drive_cancellations dc ON dc.drive_id=d.id";
+    result.put("drives",a.company()!=null?p.rows(drive+" WHERE j.company_id=? AND j.college_owner_id IS NULL ORDER BY d.starts_at DESC,pc.college_id LIMIT 100",a.company()):a.student()!=null?p.rows(drive+" WHERE pc.college_id=? AND pc.status='CONFIRMED' AND c.status='VERIFIED' AND ec.active ORDER BY d.starts_at DESC LIMIT 100",a.college()):a.college()!=null?p.rows(drive+" WHERE pc.college_id=? AND c.status='VERIFIED' ORDER BY d.starts_at DESC LIMIT 100",a.college()):p.rows(drive+" ORDER BY d.starts_at DESC LIMIT 100"));
+    result.put("stages",scoped(a,"SELECT x.id,x.application_id,j.college_owner_id,x.stage,x.created_at,j.title,c.name AS company_name"+privateField(a,"x.note","note")+" FROM placement_stage_events x"+JOINS+"x.application_id"+JOB,"x.id DESC"));
+    result.put("assessments",scoped(a,"SELECT x.id,x.application_id,j.college_owner_id,x.title,x.deadline,j.title AS job_title,c.name AS company_name,r.submitted_at"+privateField(a,"x.instructions","instructions")+privateField(a,"r.response","response")+privateField(a,"rv.feedback","feedback")+" FROM placement_assessments x"+JOINS+"x.application_id"+JOB+" LEFT JOIN placement_assessment_responses r ON r.assessment_id=x.id LEFT JOIN placement_assessment_reviews rv ON rv.assessment_id=x.id","x.id DESC"));
+    result.put("interviews",scoped(a,"SELECT x.id,x.application_id,j.college_owner_id,x.round_name,x.starts_at,x.duration_minutes,x.mode,j.title,c.name AS company_name,COALESCE((SELECT r.action FROM placement_interview_responses r WHERE r.interview_id=x.id ORDER BY r.id DESC LIMIT 1),'SCHEDULED') AS status"+privateField(a,"x.venue","venue")+privateField(a,"x.instructions","instructions")+" FROM placement_interviews x"+JOINS+"x.application_id"+JOB,"x.id DESC"));
+    result.put("offers",scoped(a,"SELECT x.id,x.application_id,j.college_owner_id,x.role_title,x.response_deadline,x.expected_joining,c.name AS company_name,j.employment_type,COALESCE(r.decision,'PENDING') AS decision"+privateField(a,"x.compensation","compensation")+privateField(a,"x.location","location")+privateField(a,"x.terms","terms")+" FROM placement_offers x"+JOINS+"x.application_id"+JOB+" LEFT JOIN placement_offer_responses r ON r.offer_id=x.id","x.id DESC"));
     result.put("outcomes",scoped(a,"SELECT x.id,x.offer_id,o.application_id,x.event_type,x.event_date,o.role_title,c.name AS company_name,ec.name AS college_name,(v.outcome_id IS NOT NULL) AS verified"+(detail||a.college()!=null?",x.note":"")+(a.college()!=null&&a.student()==null?",u.full_name AS applicant_name,st.student_code":"")+" FROM placement_outcomes x JOIN placement_offers o ON o.id=x.offer_id"+JOINS+"o.application_id"+JOB+" JOIN edu_students st ON st.id=a.student_id JOIN users u ON u.id=st.user_id LEFT JOIN placement_outcome_verifications v ON v.outcome_id=x.id","x.id DESC"));
-    result.put("shares",a.student()!=null?scoped(a,"SELECT x.id,x.application_id,x.resume_id,x.revoked_at,j.title FROM placement_resume_shares x"+JOINS+"x.application_id"+JOB,"x.id DESC"):a.company()!=null?scoped(a,"SELECT x.id,x.application_id,x.resume_id,x.revoked_at,j.title FROM placement_resume_shares x"+JOINS+"x.application_id"+JOB,"x.id DESC"):List.of());
+    result.put("shares",a.student()!=null?scoped(a,"SELECT x.id,x.application_id,x.resume_id,x.revoked_at,j.title FROM placement_resume_shares x"+JOINS+"x.application_id"+JOB,"x.id DESC"):a.company()!=null?scoped(a,"SELECT x.id,x.application_id,x.resume_id,x.revoked_at,j.title FROM placement_resume_shares x"+JOINS+"x.application_id"+JOB,"x.id DESC"):officer(a)?p.rows("SELECT x.id,x.application_id,x.resume_id,x.revoked_at,j.title FROM placement_resume_shares x"+JOINS+"x.application_id"+JOB+" WHERE a.college_id=? AND j.college_owner_id=? AND a.status='APPLIED' AND x.revoked_at IS NULL ORDER BY x.id DESC LIMIT 100",a.college(),a.college()):List.of());
     if(a.company()!=null)result.put("shares",((List<?>)result.get("shares")).stream().filter(x->((Map<?,?>)x).get("revoked_at")==null).toList());
     result.put("careerProfile",a.student()!=null?p.rows("SELECT qualification,study_year,graduation_year,specialization,skills,languages,internship,certifications,project,career_goal FROM edu_student_career_profiles WHERE student_id=?",a.student()):List.of());
     result.put("resumes",a.student()!=null?p.rows("SELECT id,headline,summary,education,skills,experience,contact,created_at FROM placement_resumes WHERE student_id=? ORDER BY id DESC LIMIT 100",a.student()):List.of());
     result.put("savedJobs",a.student()!=null?p.rows("SELECT job_id FROM placement_saved_jobs WHERE student_id=? ORDER BY created_at DESC LIMIT 100",a.student()):List.of());
-    var s=a.company()!=null?new Scope("j.company_id=?",new Object[]{a.company()}):scope(a);
+    var s=a.company()!=null?new Scope("j.company_id=? AND j.college_owner_id IS NULL",new Object[]{a.company()}):scope(a);
     result.put("notifications",p.rows("SELECT id,category,message,created_at,read_at FROM placement_notifications WHERE recipient_id=? ORDER BY id DESC LIMIT 100",a.id()));
     result.put("reports",p.rows("SELECT ec.name AS college_name,c.name AS company_name,j.domain,count(DISTINCT a.id) AS applications,count(DISTINCT CASE WHEN a.status='WITHDRAWN' THEN a.id END) AS withdrawn,count(DISTINCT o.id) AS offers,count(DISTINCT CASE WHEN r.decision='ACCEPTED' THEN o.id END) AS accepted,count(DISTINCT CASE WHEN x.event_type='JOINED' AND v.outcome_id IS NOT NULL THEN a.student_id END) AS verified_joined FROM placement_applications a"+JOB+" LEFT JOIN placement_offers o ON o.application_id=a.id LEFT JOIN placement_offer_responses r ON r.offer_id=o.id LEFT JOIN placement_outcomes x ON x.offer_id=o.id LEFT JOIN placement_outcome_verifications v ON v.outcome_id=x.id WHERE "+s.sql+" GROUP BY ec.name,c.name,j.domain ORDER BY ec.name,c.name,j.domain LIMIT 500",s.args));
     return result;
@@ -77,23 +81,23 @@ public class PlacementWorkflowService {
     db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT s.user_id,?,? FROM placement_applications a JOIN edu_students s ON s.id=a.student_id WHERE a.id=? AND a.status='APPLIED'",category,message,app);
   }
   private void notifyRecruiters(long app,String category,String message){
-    db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT r.user_id,?,? FROM placement_applications a JOIN placement_jobs j ON j.id=a.job_id JOIN placement_recruiters r ON r.company_id=j.company_id JOIN users u ON u.id=r.user_id WHERE a.id=? AND r.active AND u.enabled",category,message,app);
+    db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT r.user_id,?,? FROM placement_applications a JOIN placement_jobs j ON j.id=a.job_id JOIN placement_recruiters r ON r.company_id=j.company_id JOIN users u ON u.id=r.user_id WHERE a.id=? AND r.active AND u.enabled AND j.college_owner_id IS NULL",category,message,app);db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT p.user_id,?,? FROM placement_applications a JOIN placement_jobs j ON j.id=a.job_id JOIN placement_officers p ON p.college_id=j.college_owner_id WHERE a.id=? AND p.active",category,message,app);
   }
   @Transactional public void markRead(String name,long id){var a=p.actor(name);db.update("UPDATE placement_notifications SET read_at=CURRENT_TIMESTAMP WHERE id=? AND recipient_id=? AND read_at IS NULL",id,a.id());}
   @Transactional public void reviewAssessment(String name,long id,Verification d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");long app=linked(a,"SELECT application_id FROM placement_assessments WHERE id=?",id);
+    var a=p.actor(name);publisher(a);long app=linked(a,"SELECT application_id FROM placement_assessments WHERE id=?",id);
     db.update("INSERT INTO placement_assessment_reviews(assessment_id,reviewer_id,feedback) VALUES(?,?,?)",id,a.id(),d.note.trim());p.event(a,"ASSESSMENT_REVIEWED",id);notifyStudent(app,"ASSESSMENT","Assessment feedback is available.");
   }
   @Transactional public void cancelDrive(String name,long id,Verification d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");p.one("SELECT d.id FROM placement_drives d JOIN placement_jobs j ON j.id=d.job_id WHERE d.id=? AND j.company_id=? FOR UPDATE OF d",id,a.company());
+    var a=p.actor(name);publisher(a);p.one("SELECT d.id FROM placement_drives d JOIN placement_jobs j ON j.id=d.job_id WHERE d.id=? AND "+(officer(a)?"j.college_owner_id=?":"j.company_id=? AND j.college_owner_id IS NULL")+" FOR UPDATE OF d",id,officer(a)?a.college():a.company());
     db.update("INSERT INTO placement_drive_cancellations(drive_id,cancelled_by,reason) VALUES(?,?,?)",id,a.id(),d.note.trim());
     db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT p.user_id,'DRIVE','A recruitment drive has been cancelled.' FROM placement_drive_colleges dc JOIN placement_officers p ON p.college_id=dc.college_id WHERE dc.drive_id=? AND p.active",id);
     db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT s.user_id,'DRIVE','A confirmed recruitment drive has been cancelled.' FROM placement_drive_colleges dc JOIN edu_students s ON s.college_id=dc.college_id WHERE dc.drive_id=? AND dc.status='CONFIRMED'",id);
     p.event(a,"DRIVE_CANCELLED",id);
   }
   @Transactional public long createDrive(String name,Drive d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");future(d.startsAt);if(!d.endsAt.isAfter(d.startsAt))throw new IllegalArgumentException("End must be after start");https(d.mode,d.venue);
-    p.one("SELECT id FROM placement_jobs WHERE id=? AND company_id=? AND status='OPEN' FOR UPDATE",d.jobId,a.company());
+    var a=p.actor(name);publisher(a);future(d.startsAt);if(!d.endsAt.isAfter(d.startsAt))throw new IllegalArgumentException("End must be after start");https(d.mode,d.venue);
+    p.one("SELECT id FROM placement_jobs WHERE id=? AND "+(officer(a)?"college_owner_id=?":"company_id=? AND college_owner_id IS NULL")+" AND status='OPEN' FOR UPDATE",d.jobId,officer(a)?a.college():a.company());if(officer(a)&&!d.collegeIds.equals(Set.of(a.college())))throw new AccessDeniedException("College drives are restricted to your college");
     if(d.mode.equals("CAMPUS")&&d.collegeIds.size()!=1||d.mode.equals("POOLED")&&d.collegeIds.size()<2)throw new IllegalArgumentException("Campus needs one college; pooled needs two or more");
     long id=p.scalar("INSERT INTO placement_drives(job_id,title,mode,starts_at,ends_at,venue,instructions,created_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",d.jobId,d.title.trim(),d.mode,ts(d.startsAt),ts(d.endsAt),d.venue.trim(),d.instructions.trim(),a.id());
     for(long c:d.collegeIds){db.update("INSERT INTO placement_drive_colleges(drive_id,college_id) VALUES(?,?)",id,c);db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT user_id,'DRIVE','New recruitment drive invitation.' FROM placement_officers WHERE college_id=? AND active",c);}p.event(a,"DRIVE_CREATED",id);return id;
@@ -104,12 +108,12 @@ public class PlacementWorkflowService {
     if(db.update("UPDATE placement_drive_colleges SET status=?,decided_by=?,decided_at=CURRENT_TIMESTAMP WHERE drive_id=? AND college_id=? AND status='INVITED' AND EXISTS(SELECT 1 FROM placement_drives x WHERE x.id=drive_id AND x.starts_at>CURRENT_TIMESTAMP AND NOT EXISTS(SELECT 1 FROM placement_drive_cancellations dc WHERE dc.drive_id=x.id))",d.decision,a.id(),id,a.college())!=1)throw new AccessDeniedException("Invitation unavailable");p.event(a,"DRIVE_"+d.decision,id);db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT r.user_id,'DRIVE','A college responded to a drive invitation.' FROM placement_drives d JOIN placement_jobs j ON j.id=d.job_id JOIN placement_recruiters r ON r.company_id=j.company_id WHERE d.id=? AND r.active",id);if(d.decision.equals("CONFIRMED"))db.update("INSERT INTO placement_notifications(recipient_id,category,message) SELECT user_id,'DRIVE','A campus recruitment drive has been confirmed.' FROM edu_students WHERE college_id=?",a.college());
   }
   @Transactional public long stage(String name,long app,Stage d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");activeApp(a,app);noRejected(app);
+    var a=p.actor(name);publisher(a);activeApp(a,app);noRejected(app);
     if(p.scalar("SELECT count(*) FROM placement_offers WHERE application_id=?",app)>0)throw new IllegalStateException("Offer already issued");
     long id=p.scalar("INSERT INTO placement_stage_events(application_id,stage,note,recorded_by) VALUES(?,?,?,?) RETURNING id",app,d.stage,d.note.trim(),a.id());p.event(a,"STAGE_RECORDED",id);notifyStudent(app,"APPLICATION","Your recruitment timeline has an update.");return id;
   }
   @Transactional public long assessment(String name,long app,Assessment d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");activeApp(a,app);noRejected(app);future(d.deadline);
+    var a=p.actor(name);publisher(a);activeApp(a,app);noRejected(app);future(d.deadline);
     long id=p.scalar("INSERT INTO placement_assessments(application_id,title,instructions,deadline,created_by) VALUES(?,?,?,?,?) RETURNING id",app,d.title.trim(),d.instructions.trim(),ts(d.deadline),a.id());p.event(a,"ASSESSMENT_ASSIGNED",id);notifyStudent(app,"ASSESSMENT","A new assessment was assigned.");return id;
   }
   @Transactional public void answer(String name,long id,Response d){
@@ -117,7 +121,7 @@ public class PlacementWorkflowService {
     db.update("INSERT INTO placement_assessment_responses(assessment_id,student_id,response) VALUES(?,?,?)",id,a.student(),d.response.trim());p.event(a,"ASSESSMENT_SUBMITTED",id);notifyRecruiters(app,"ASSESSMENT","A candidate submitted an assessment.");
   }
   @Transactional public long interview(String name,long app,Interview d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");activeApp(a,app);noRejected(app);future(d.startsAt);https(d.mode,d.venue);
+    var a=p.actor(name);publisher(a);activeApp(a,app);noRejected(app);future(d.startsAt);https(d.mode,d.venue);
     long id=p.scalar("INSERT INTO placement_interviews(application_id,round_name,starts_at,duration_minutes,mode,venue,instructions,created_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",app,d.roundName.trim(),ts(d.startsAt),d.durationMinutes,d.mode,d.venue.trim(),d.instructions.trim(),a.id());p.event(a,"INTERVIEW_SCHEDULED",id);notifyStudent(app,"INTERVIEW","An interview was scheduled.");return id;
   }
   @Transactional public void interviewAction(String name,long id,InterviewAction d){
@@ -129,7 +133,7 @@ public class PlacementWorkflowService {
     db.update("INSERT INTO placement_interview_responses(interview_id,action,actor_id,note) VALUES(?,?,?,?)",id,d.action,a.id(),d.note.trim());p.event(a,"INTERVIEW_"+d.action,id);if(student)notifyRecruiters(app,"INTERVIEW","A candidate updated interview attendance.");else notifyStudent(app,"INTERVIEW","Your interview status changed.");
   }
   @Transactional public long offer(String name,long app,Offer d){
-    var a=p.actor(name);p.role(a,"ROLE_RECRUITER");activeApp(a,app);noRejected(app);future(d.responseDeadline);
+    var a=p.actor(name);publisher(a);activeApp(a,app);noRejected(app);future(d.responseDeadline);
     if(d.expectedJoining.isBefore(d.responseDeadline.atZone(ZoneOffset.UTC).toLocalDate()))throw new IllegalArgumentException("Joining date must be on or after response deadline");
     long id=p.scalar("INSERT INTO placement_offers(application_id,role_title,compensation,location,terms,response_deadline,expected_joining,issued_by) VALUES(?,?,?,?,?,?,?,?) RETURNING id",app,d.roleTitle.trim(),d.compensation.trim(),d.location.trim(),d.terms.trim(),ts(d.responseDeadline),d.expectedJoining,a.id());p.event(a,"OFFER_ISSUED",id);notifyStudent(app,"OFFER","A written offer is available for your response.");return id;
   }
@@ -164,11 +168,12 @@ public class PlacementWorkflowService {
   public Map<String,Object> resumeData(String name,long id){
     var a=p.actor(name);String base="SELECT r.headline,r.summary,r.education,r.skills,r.experience,r.contact,u.full_name FROM placement_resumes r JOIN edu_students s ON s.id=r.student_id JOIN users u ON u.id=s.user_id ";
     if(a.student()!=null)return p.one(base+"WHERE r.id=? AND r.student_id=?",id,a.student());
-    if(a.company()!=null)return p.one(base+"WHERE r.id=? AND EXISTS(SELECT 1 FROM placement_resume_shares x JOIN placement_applications a ON a.id=x.application_id JOIN placement_jobs j ON j.id=a.job_id WHERE x.resume_id=r.id AND x.revoked_at IS NULL AND a.status='APPLIED' AND j.company_id=?)",id,a.company());
+    if(a.company()!=null)return p.one(base+"WHERE r.id=? AND EXISTS(SELECT 1 FROM placement_resume_shares x JOIN placement_applications a ON a.id=x.application_id JOIN placement_jobs j ON j.id=a.job_id WHERE x.resume_id=r.id AND x.revoked_at IS NULL AND a.status='APPLIED' AND j.company_id=? AND j.college_owner_id IS NULL)",id,a.company());
+    if(officer(a))return p.one(base+"WHERE r.id=? AND EXISTS(SELECT 1 FROM placement_resume_shares x JOIN placement_applications a ON a.id=x.application_id JOIN placement_jobs j ON j.id=a.job_id WHERE x.resume_id=r.id AND x.revoked_at IS NULL AND a.status='APPLIED' AND a.college_id=? AND j.college_owner_id=?)",id,a.college(),a.college());
     throw new AccessDeniedException("Resume is private");
   }
   public Map<String,Object> offerData(String name,long id){
-    var a=p.actor(name);if(!privateDetails(a))throw new AccessDeniedException("Offer is private");var s=scope(a);
+    var a=p.actor(name);if(!privateDetails(a)&&!officer(a))throw new AccessDeniedException("Offer is private");var s=officer(a)?new Scope("a.college_id=? AND j.college_owner_id=? AND a.status='APPLIED'",new Object[]{a.college(),a.college()}):scope(a);
     var args=new ArrayList<Object>();args.add(id);args.addAll(Arrays.asList(s.args));
     return p.one("SELECT u.full_name AS candidate_name,o.role_title,o.compensation,o.location,o.terms,o.response_deadline,o.expected_joining,c.name AS company_name,COALESCE(r.decision,'PENDING') AS decision FROM placement_offers o"+JOINS+"o.application_id"+JOB+" JOIN edu_students st ON st.id=a.student_id JOIN users u ON u.id=st.user_id LEFT JOIN placement_offer_responses r ON r.offer_id=o.id WHERE o.id=? AND "+s.sql,args.toArray());
   }

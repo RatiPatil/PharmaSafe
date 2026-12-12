@@ -19,7 +19,7 @@ public class LoginRequestDto {
   @jakarta.validation.constraints.Pattern(regexp = "USER|ROLE_ADMIN|TEAM_LEAD")
   private String loginMode;
 
-  @jakarta.validation.constraints.Pattern(regexp = "USER|COLLEGE_ADMIN")
+  @jakarta.validation.constraints.Pattern(regexp = "USER|COLLEGE_ADMIN|PLACEMENT_STUDENT|PLACEMENT_OFFICER|PLACEMENT_RECRUITER")
   private String loginPortal;
 
   public String getLoginPortal() {

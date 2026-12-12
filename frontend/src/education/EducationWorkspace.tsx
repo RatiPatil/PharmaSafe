@@ -254,7 +254,7 @@ export function EducationWorkspace() {
     document.body.classList.add("workspace-open");
     if (
       !window.location.hash.startsWith("#/education") &&
-      !window.location.hash.startsWith("#/placement") && !window.location.hash.startsWith("#/meetings")
+      !window.location.hash.startsWith("#/careers") && !window.location.hash.startsWith("#/placement") && !window.location.hash.startsWith("#/meetings")
     )
       window.history.replaceState(null, "", "#/education");
     prior.current = window.location.hash;
@@ -268,7 +268,7 @@ export function EducationWorkspace() {
       }
       if (
         !window.location.hash.startsWith("#/education") &&
-        !window.location.hash.startsWith("#/placement") && !window.location.hash.startsWith("#/meetings") &&
+        !window.location.hash.startsWith("#/careers") && !window.location.hash.startsWith("#/placement") && !window.location.hash.startsWith("#/meetings") &&
         user?.role !== "ROLE_ADMIN"
       )
         window.history.replaceState(null, "", "#/education");
@@ -650,7 +650,7 @@ export function EducationWorkspace() {
               {globalReports ? "All seven domains" : "Reports across domains"}
             </button>
           )}
-          {(student || root) && <a className="ws-secondary" href="#/placement" onClick={e=>{if(!leave())e.preventDefault();else {dirtyRef.current=false;setDirty(false);}}}><GraduationCap size={16}/> Careers & placement</a>}
+          {(student || root) && <a className="ws-secondary" href={student?"#/careers":"#/placement"} onClick={e=>{if(!leave())e.preventDefault();else {dirtyRef.current=false;setDirty(false);}}}><GraduationCap size={16}/> Careers & placement</a>}
           <a
             className="ws-secondary"
             href="#/meetings"

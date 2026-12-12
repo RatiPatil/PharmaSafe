@@ -70,3 +70,7 @@ Company onboarding is administrator-managed, not public self-registration. The s
 - Use actual verified participating employers and designated college officers.
 - Never use real patient records as assessment material; provide fictional training content only.
 - Review role assignment, student consent, data retention and institution-specific placement procedures before onboarding real companies.
+
+## College-led portal (V32)
+
+See [College Placement Portal](COLLEGE_PLACEMENT_PORTAL.md) for the dedicated login, college-issued credentials, college-owned recruitment and student tracking changes. This supersedes the prior student academic-login placement entry.

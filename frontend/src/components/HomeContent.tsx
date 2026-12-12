@@ -65,6 +65,7 @@ export function HomeContent() {
               </p>
             </div>
           </div>
+          <a className="ph-career-link" href="#/careers"><GraduationCap size={19}/> Open PharmaSafe Careers <ArrowUpRight size={16}/></a>
           <div className="ph-home-tags">
             <span>
               <CheckCircle2 size={15} /> Role-based access

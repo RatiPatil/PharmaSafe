@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { PublicAccess } from './components/PublicAccess';
 
 // The sign-in screen does not download case editors, tables or role workspaces.
+const CareersPortal=lazy(()=>import("./placement/CareersPortal").then(m=>({default:m.CareersPortal})));
 const PlacementWorkspace=lazy(()=>import("./placement/PlacementWorkspace").then(m=>({default:m.PlacementWorkspace})));
 const MeetingWorkspace=lazy(()=>import('./meetings/MeetingWorkspace').then(m=>({default:m.MeetingWorkspace})));
 const EducationWorkspace=lazy(()=>import('./education/EducationWorkspace').then(m=>({default:m.EducationWorkspace})));
@@ -20,6 +21,8 @@ const AppContent:React.FC=()=>{
  const {isAuthenticated,user}=useAuth();
  const [route,setRoute]=useState(window.location.hash);
  useEffect(()=>{const change=()=>queueMicrotask(()=>setRoute(window.location.hash));window.addEventListener('hashchange',change);window.addEventListener('popstate',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('popstate',change);};},[]);
+ const placementRole=["ROLE_PLACEMENT_STUDENT","ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER"].includes(user?.role||"");
+ if((route.startsWith("#/careers")||route.startsWith("#/placement")&&(!isAuthenticated||user?.role==="ROLE_STUDENT"))&&!placementRole)return <WorkspaceLoadBoundary><Suspense fallback={<main role="status">Opening Careers…</main>}><CareersPortal/></Suspense></WorkspaceLoadBoundary>;
  const education=['ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')||route.startsWith('#/education');
  if(route.split('?')[0]==='#/students/register')return <WorkspaceLoadBoundary><Suspense fallback={<main><p role="status">Opening student registration…</p></main>}><StudentRegistration/></Suspense></WorkspaceLoadBoundary>;
  const medical=user?.role==='ROLE_MEDICAL_TEAM_LEAD'||route.startsWith('#/medical-teams')||(!route.startsWith('#/workspace')&&!!user?.medicalTeamId);
@@ -27,7 +30,7 @@ const AppContent:React.FC=()=>{
  // Render immediately while session restoration runs in the background. Protected
  // content is still rendered only after the server verifies the current account.
  const employeeRegistration=['#/access/ROLE_CASE_PROCESSOR/register','#/access/ROLE_MEDICAL_REVIEWER/register'].includes(route.split('?')[0]);
- return isAuthenticated&&!employeeRegistration?<WorkspaceLoadBoundary><Suspense fallback={<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB]"><p role="status" className="text-sm text-[#52657A]">Opening your workspace…</p></main>}>{((route.startsWith("#/placement")&&["ROLE_ADMIN","ROLE_STUDENT","ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER"].includes(user?.role||""))||["ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER"].includes(user?.role||""))?<PlacementWorkspace/>:route.startsWith('#/meetings')&&['ROLE_ADMIN','ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')?<MeetingWorkspace/>:education?<EducationWorkspace/>:medical?<MedicalTeamWorkspace/>:processing?<ProcessingTeamWorkspace/>:<RoleWorkspace/>}</Suspense></WorkspaceLoadBoundary>:<PublicAccess/>;
+ return isAuthenticated&&!employeeRegistration?<WorkspaceLoadBoundary><Suspense fallback={<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB]"><p role="status" className="text-sm text-[#52657A]">Opening your workspace…</p></main>}>{((route.startsWith("#/placement")&&user?.role==="ROLE_ADMIN")||placementRole)?<PlacementWorkspace/>:route.startsWith('#/meetings')&&['ROLE_ADMIN','ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')?<MeetingWorkspace/>:education?<EducationWorkspace/>:medical?<MedicalTeamWorkspace/>:processing?<ProcessingTeamWorkspace/>:<RoleWorkspace/>}</Suspense></WorkspaceLoadBoundary>:<PublicAccess/>;
 };
 export const App:React.FC=()=> <AuthProvider><ValidatedFields/><AppContent/></AuthProvider>;
 export default App;

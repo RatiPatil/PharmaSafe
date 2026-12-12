@@ -132,7 +132,7 @@ try{
  await assert.rejects(db.exec(`DELETE FROM placement_applications WHERE id=${app}`),e=>e.code==='23514');
  await db.exec(`INSERT INTO placement_events(actor_id,action,subject_id) VALUES(${root},'COMPANY_VERIFIED',${company})`);
  await assert.rejects(db.exec('DELETE FROM placement_events'),e=>e.code==='23514');
- assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_class WHERE relname LIKE 'placement_%' AND relrowsecurity")).rows[0].n,24);
+ assert.equal((await db.query("SELECT count(*)::int AS n FROM pg_class WHERE relname LIKE 'placement_%' AND relrowsecurity")).rows[0].n,25);
  // V31 lifecycle: create another opening and retain the V30 withdrawn application.
  await db.exec("BEGIN");
  const job2=(await db.query(jobSql)).rows[0].id;
@@ -171,6 +171,27 @@ try{
  await assert.rejects(db.exec(`UPDATE placement_notifications SET message='Changed' WHERE id=${notification}`),e=>e.code==='23514');
  await assert.rejects(db.exec(`INSERT INTO placement_drive_cancellations(drive_id,cancelled_by,reason) VALUES(${drive},${root},'Wrong actor')`),e=>e.code==='23514');
  await db.exec(`INSERT INTO placement_drive_cancellations(drive_id,cancelled_by,reason) VALUES(${drive},${recruiter},'Synthetic cancellation')`);
+ // V32: credentials and college-owned recruitment cannot cross institutional boundaries.
+ const credentialSql=(sid,cid,issuer,login)=>`INSERT INTO placement_student_credentials(student_id,college_id,login_id,password_hash,issued_by) VALUES(${sid},${cid},'${login}','synthetic-hash',${issuer})`;
+ await assert.rejects(db.exec(credentialSql(studentId,ca,root,'CAREER-TEST-1')),e=>e.code==='23514');
+ await assert.rejects(db.exec(credentialSql(otherId,cb,officer,'CAREER-TEST-2')),e=>e.code==='23514');
+ await db.exec(credentialSql(studentId,ca,officer,'CAREER-TEST-1'));
+ await assert.rejects(db.exec(`UPDATE placement_student_credentials SET password_hash='changed' WHERE student_id=${studentId}`),e=>e.code==='23514');
+ await db.exec(`UPDATE placement_student_credentials SET password_hash='changed',revision=2 WHERE student_id=${studentId}`);
+ await assert.rejects(db.exec(`UPDATE placement_student_credentials SET college_id=${cb},revision=3 WHERE student_id=${studentId}`),e=>e.code==='23514');
+ const localCompany=(await db.query(`INSERT INTO placement_companies(name,created_by,college_owner_id) VALUES('College employer',${officer},${ca}) RETURNING id`)).rows[0].id;
+ await assert.rejects(db.exec(`UPDATE placement_companies SET status='VERIFIED',verified_by=${root},verified_at=CURRENT_TIMESTAMP WHERE id=${localCompany}`),e=>e.code==='23514');
+ await db.exec(`UPDATE placement_companies SET status='VERIFIED',verified_by=${officer},verified_at=CURRENT_TIMESTAMP WHERE id=${localCompany}`);
+ const localJobSql=jobSql.replace('all_colleges)', 'all_colleges,college_owner_id)').replace(`VALUES(${company},${recruiter},`,`VALUES(${localCompany},${officer},`).replace('FALSE)',`FALSE,${ca})`);
+ await db.exec('BEGIN');
+ const localJob=(await db.query(localJobSql)).rows[0].id;
+ await db.exec(`INSERT INTO placement_job_colleges(job_id,college_id) VALUES(${localJob},${ca});COMMIT`);
+ await assert.rejects(db.exec(`INSERT INTO placement_job_colleges(job_id,college_id) VALUES(${localJob},${cb})`),e=>e.code==='23514');
+ await assert.rejects(db.exec(`INSERT INTO placement_applications(job_id,student_id,college_id,share_training) VALUES(${localJob},${otherId},${cb},FALSE)`),e=>e.code==='23514');
+ const localApp=(await db.query(appSql.replace(`VALUES(${job},`,`VALUES(${localJob},`))).rows[0].id;
+ await assert.rejects(db.exec(`INSERT INTO placement_stage_events(application_id,stage,note,recorded_by) VALUES(${localApp},'SCREENING','wrong publisher',${recruiter})`),e=>e.code==='23514');
+ await db.exec(`INSERT INTO placement_stage_events(application_id,stage,note,recorded_by) VALUES(${localApp},'SCREENING','college review',${officer})`);
+ console.log('PASS V32 college-led placements: scoped credentials, fixed credential identity and revision, private company, campus audience and recruitment publisher');
  console.log('PASS V31 lifecycle: campus invitation, reviewer scope, immutable assessment, interview participation, accepted offer, verified career outcome, versioned resume consent, saved jobs');
  console.log('PASS V30 placement: verified company, role scope, restricted college audience, unique consent applications, withdrawal, immutable audit and RLS');
  console.log('PASS V29 practical source packets: version matching, required preserved source and immutable definition');

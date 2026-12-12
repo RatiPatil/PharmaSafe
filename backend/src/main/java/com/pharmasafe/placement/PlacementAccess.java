@@ -11,7 +11,7 @@ public class PlacementAccess {
   public boolean enabled(User user){
     String query=switch(user.getRole()){
       case "ROLE_PLACEMENT_OFFICER" -> "SELECT count(*) FROM placement_officers p JOIN edu_colleges c ON c.id=p.college_id WHERE p.user_id=? AND p.active AND c.active";
-      case "ROLE_RECRUITER" -> "SELECT count(*) FROM placement_recruiters p JOIN placement_companies c ON c.id=p.company_id WHERE p.user_id=? AND p.active AND c.status='VERIFIED'";
+      case "ROLE_RECRUITER" -> "SELECT count(*) FROM placement_recruiters p JOIN placement_companies c ON c.id=p.company_id WHERE p.user_id=? AND p.active AND c.status='VERIFIED' AND c.college_owner_id IS NULL";
       default -> null;
     };
     return query==null||db.queryForObject(query,Long.class,user.getId())>0;

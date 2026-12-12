@@ -40,6 +40,7 @@ public class AuthenticationService {
     private static final String DUMMY_HASH = "$2a$10$7EqJtq98hPqEX7fNZaFWoO.6VupF1Hk/uYt1l585e1p9/5k6X.fS2";
 
     @org.springframework.beans.factory.annotation.Autowired(required=false) private com.pharmasafe.placement.PlacementAccess placementAccess;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private com.pharmasafe.placement.PlacementCredentials placementCredentials;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
@@ -70,6 +71,19 @@ public class AuthenticationService {
             throw new BadCredentialsException("Invalid username or password");
         }
 
+        if("PLACEMENT_STUDENT".equals(request.getLoginPortal())){
+            if(placementCredentials==null||request.getApplicationRole()!=null||request.getLoginMode()!=null)throw new BadCredentialsException("Invalid placement login");
+            var login=placementCredentials.authenticate(request.getUsername(),request.getPassword(),clientIp);
+            var user=login.user();
+            var auth=new UsernamePasswordAuthenticationToken(user.getUsername(),null,java.util.List.of(new SimpleGrantedAuthority(com.pharmasafe.placement.PlacementCredentials.AUTHORITY)));
+            var context=SecurityContextHolder.createEmptyContext();context.setAuthentication(auth);SecurityContextHolder.setContext(context);
+            httpRequest.getSession(true);httpRequest.changeSessionId();
+            httpRequest.getSession().setAttribute("PHARMASAFE_AUTH_VERSION",user.getAuthVersion());
+            httpRequest.getSession().setAttribute("PHARMASAFE_PLACEMENT_REVISION",login.revision());
+            securityContextRepository.saveContext(context,httpRequest,httpResponse);
+            auditService.logEvent("PLACEMENT_LOGIN_SUCCESS",user.getUsername(),clientIp,userAgent,"SUCCESS","Placement credential login");
+            var dto=response(user);dto.setRole(com.pharmasafe.placement.PlacementCredentials.AUTHORITY);return dto;
+        }
         String normalizedUsername = request.getUsername().trim().toLowerCase();
 
         // Row-level lock (SELECT ... FOR UPDATE) to serialize concurrent login attempts
@@ -139,9 +153,16 @@ public class AuthenticationService {
         if(request.getLoginPortal()!=null){
             if(request.getApplicationRole()!=null||request.getLoginMode()!=null)throw new IllegalArgumentException("Choose one login flow");
             boolean college="ROLE_COLLEGE_ADMIN".equals(user.getRole());
-            if(college!=request.getLoginPortal().equals("COLLEGE_ADMIN")){
+            boolean matchesPortal=switch(request.getLoginPortal()){
+              case "COLLEGE_ADMIN" -> college;
+              case "PLACEMENT_OFFICER" -> "ROLE_PLACEMENT_OFFICER".equals(user.getRole());
+              case "PLACEMENT_RECRUITER" -> "ROLE_RECRUITER".equals(user.getRole());
+              case "USER" -> !college && !java.util.Set.of("ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER").contains(user.getRole());
+              default -> false;
+            };
+            if(!matchesPortal){
                 auditService.logEvent("LOGIN_PORTAL_DENIED",normalizedUsername,clientIp,userAgent,"DENIED","Account does not match selected login flow");
-                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,college?"Use College Administration Login for this account.":"Use User Login for this account.");
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Use the login portal assigned to this account.");
             }
         }
         // A role portal restricts sign-in; it never grants the requested role.
@@ -177,6 +198,7 @@ public class AuthenticationService {
         httpRequest.getSession(true);
         httpRequest.changeSessionId();
         httpRequest.getSession(true).setAttribute("PHARMASAFE_AUTH_VERSION", user.getAuthVersion());
+        httpRequest.getSession().removeAttribute("PHARMASAFE_PLACEMENT_REVISION");
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
         return response(user);
@@ -212,7 +234,7 @@ public class AuthenticationService {
 
         String username = auth.getName().trim().toLowerCase();
         return userRepository.findByUsername(username)
-                .map(this::response)
+                .map(u->{var dto=response(u);if(auth.getAuthorities().stream().anyMatch(x->x.getAuthority().equals(com.pharmasafe.placement.PlacementCredentials.AUTHORITY)))dto.setRole(com.pharmasafe.placement.PlacementCredentials.AUTHORITY);return dto;})
                 .orElse(null);
     }
 
