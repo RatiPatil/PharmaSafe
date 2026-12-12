@@ -19,3 +19,8 @@ it("requires explicit confirmation to reset a single issued credential",async()=
  fireEvent.click(screen.getByRole("button",{name:"Reset & PDF"}));
  await waitFor(()=>expect(download).toHaveBeenCalledWith("/api/placement/college/credentials/pdf","pharmasafe-placement-credentials.pdf",{studentIds:[3],resetExisting:true}));
 });
+it("issues all unissued eligible students across the entire college without resetting",async()=>{
+ render(<PlacementCredentialIssuer/>);await screen.findByText("Student One");
+ fireEvent.click(screen.getByRole("button",{name:"Issue all unissued students"}));
+ await waitFor(()=>expect(download).toHaveBeenCalledWith("/api/placement/college/credentials/pdf","pharmasafe-placement-credentials.pdf",{studentIds:[],resetExisting:false,allEligible:true}));
+});

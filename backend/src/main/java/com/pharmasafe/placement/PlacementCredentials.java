@@ -63,11 +63,24 @@ public class PlacementCredentials {
   @Transactional(rollbackFor=java.io.IOException.class)
   public byte[] issuePdf(String name,List<Long> ids,boolean resetExisting) throws java.io.IOException{
     var a=issuer(name);
-    if(ids==null||ids.isEmpty()||ids.size()>50||ids.stream().anyMatch(id->id==null||id<=0)||new HashSet<>(ids).size()!=ids.size())throw new IllegalArgumentException("Select 1 to 50 distinct students");
+    if(ids==null||ids.isEmpty()||ids.size()>5000||ids.stream().anyMatch(id->id==null||id<=0)||new HashSet<>(ids).size()!=ids.size())throw new IllegalArgumentException("Select 1 to 5000 distinct students");
+    if(resetExisting&&ids.size()!=1)throw new IllegalArgumentException("Password recovery is individual only");
     // Stable lock order avoids concurrent batch deadlocks; any invalid row rolls back the entire batch.
     var receipts=new ArrayList<Map<String,Object>>();
     for(long id:ids.stream().sorted().toList())receipts.add(issueOne(a,id,resetExisting));
     return PlacementCredentialPdf.render(receipts);
+  }
+  @Transactional(rollbackFor=java.io.IOException.class)
+  public byte[] issueAllPdf(String name) throws java.io.IOException{
+    var a=issuer(name);
+    // Serialize whole-college batches with each other. Per-student locks also protect selected issuance.
+    placement.one("SELECT id FROM edu_colleges WHERE id=? AND active FOR UPDATE",a.college());
+    var ids=placement.rows("SELECT s.id FROM edu_students s JOIN users u ON u.id=s.user_id WHERE s.college_id=? AND u.enabled AND u.account_status='APPROVED' AND NOT u.locked AND NOT EXISTS(SELECT 1 FROM placement_student_credentials p WHERE p.student_id=s.id) ORDER BY s.id",a.college());
+    if(ids.isEmpty())throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"No eligible students without placement credentials");
+    var receipts=new ArrayList<Map<String,Object>>();
+    for(var row:ids){long id=placement.id(row,"id");placement.one("SELECT id FROM edu_students WHERE id=? AND college_id=? FOR UPDATE",id,a.college());if(placement.scalar("SELECT count(*) FROM placement_student_credentials WHERE student_id=?",id)==0)receipts.add(issueOne(a,id,false));}
+    if(receipts.isEmpty())throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"No new credentials to issue");
+    return PlacementCredentialPdf.renderRegister(receipts);
   }
   @Transactional public void revoke(String name,long student){var a=placement.actor(name);placement.role(a,"ROLE_PLACEMENT_OFFICER");if(db.update("UPDATE placement_student_credentials SET active=FALSE,revision=revision+1,issued_by=? WHERE student_id=? AND college_id=? AND active",a.id(),student,a.college())!=1)throw new AccessDeniedException("Credential unavailable");placement.event(a,"STUDENT_PLACEMENT_CREDENTIAL_REVOKED",student);}
   @Transactional(readOnly=true) public List<Map<String,Object>> directory(String name,String search,int page){

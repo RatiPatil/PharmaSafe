@@ -170,7 +170,7 @@ export async function downloadPdf(path: string, fileName: string, body?: unknown
   const token=body===undefined?null:await refreshCsrfToken();
   if(body!==undefined&&!token)throw new ApiError('Could not verify request security. Refresh and try again.',403);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), body===undefined?AUTH_REQUEST_TIMEOUT_MS:180_000);
   try {
     const response = await fetch(getApiUrl(path), { credentials: 'include', signal: controller.signal, headers: { Accept: 'application/pdf', ...(body===undefined?{}:{'Content-Type':'application/json','X-XSRF-TOKEN':token!}) }, ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body),cache:'no-store'}) });
     if (response.status === 401) {

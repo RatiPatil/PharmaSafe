@@ -58,8 +58,8 @@ class PlacementPostgresIntegrationTest {
     assertEquals(0L,id("SELECT count(*) FROM placement_student_credentials"));
     byte[] packet=transaction(()->{try{return credentials.issuePdf("placement-test-college-admin",List.of(studentId,extraId),false);}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}});
     try(var pdf=org.apache.pdfbox.Loader.loadPDF(packet)){
-      assertEquals(2,pdf.getNumberOfPages());var reader=new org.apache.pdfbox.text.PDFTextStripper();reader.setStartPage(1);reader.setEndPage(1);
-      String first=reader.getText(pdf);assertTrue(first.contains("CAREER-LIFE-A-0001"));assertTrue(first.contains("placement-test-student"));assertFalse(first.contains("CAREER-LIFE-A-0002"));
+      assertEquals(1,pdf.getNumberOfPages());var reader=new org.apache.pdfbox.text.PDFTextStripper();reader.setStartPage(1);reader.setEndPage(1);
+      String first=reader.getText(pdf);assertTrue(first.contains("CAREER-LIFE-A-0001"));assertTrue(first.contains("placement-test-student"));assertTrue(first.contains("CAREER-LIFE-A-0002"));assertTrue(first.contains("Student name"));assertTrue(first.contains("College name"));assertFalse(first.contains("CAREER-LIFE-B-0001"));
       String password=java.util.regex.Pattern.compile("P![A-Za-z0-9_-]{24}").matcher(first).results().findFirst().orElseThrow().group();
       var login=transaction(()->credentials.authenticate("CAREER-LIFE-A-0001",password,"127.0.0.1"));assertEquals(su,login.user().getId().longValue());
       assertTrue(credentials.sessionValid(su,login.revision()));
@@ -67,6 +67,10 @@ class PlacementPostgresIntegrationTest {
       transaction(()->{try{return credentials.issuePdf("placement-test-college-admin",List.of(studentId),true);}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}});
       assertFalse(credentials.sessionValid(su,login.revision()));
     }
+    assertThrows(org.springframework.web.server.ResponseStatusException.class,()->transaction(()->{try{return credentials.issueAllPdf("placement-test-college-admin");}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}}));
+    long newUser=user("placement-test-new-student","ROLE_STUDENT");student(newUser,ca,"LIFE-A-0003","d".repeat(64));
+    byte[] allPacket=transaction(()->{try{return credentials.issueAllPdf("placement-test-college-admin");}catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}});
+    try(var pdf=org.apache.pdfbox.Loader.loadPDF(allPacket)){var text=new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);assertTrue(text.contains("CAREER-LIFE-A-0003"));assertFalse(text.contains("CAREER-LIFE-A-0001"));assertFalse(text.contains("CAREER-LIFE-B-0001"));}
     Instant tomorrow=Instant.now().plusSeconds(86400),later=tomorrow.plusSeconds(86400);
     long job=transaction(()->base.createJob("placement-test-recruiter",new PlacementService.JobInput("PV internship","ROLE_PV_ANALYST","INTERNSHIP","Pune","Training stipend","Synthetic role","Pharmacy study",2,later,false,Set.of(ca))));
     assertThrows(AccessDeniedException.class,()->transaction(()->base.apply("placement-test-other-student",job,new PlacementService.ApplyInput(true,false,""))));

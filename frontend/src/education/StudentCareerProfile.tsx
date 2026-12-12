@@ -238,11 +238,16 @@ export function StudentCareerProfile({
   profile,
   onSaved,
   onDirty,
+  endpoint="/api/education/profile/career",
+  wizard=false,
 }: {
   profile: Record<string, unknown>;
   onSaved: (p: Record<string, unknown>) => void;
   onDirty?: (dirty: boolean) => void;
+  endpoint?: string;
+  wizard?: boolean;
 }) {
+  const [step,setStep]=useState(0);
   const saved = (profile.careerProfile || {}) as CareerProfile;
   const [draft, setDraft] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -268,7 +273,7 @@ export function StudentCareerProfile({
     setBusy(true);
     try {
       const result = await apiRequest<Record<string, unknown>>(
-        "/api/education/profile/career",
+        endpoint,
         "PUT",
         { expectedVersion: saved.revision || 0, ...draft },
       );
@@ -303,6 +308,7 @@ export function StudentCareerProfile({
           other sensitive records.
         </p>
       </div>
+      {wizard&&<div className="career-wizard-step"><strong>Step {step+1} of {careerSections.length} · {careerSections[step].title}</strong><progress max={careerSections.length} value={step+1}/></div>}
       <nav className="career-section-links" aria-label="Profile form sections">
         {careerSections.map((s, i) => (
           <a
@@ -310,6 +316,7 @@ export function StudentCareerProfile({
             href={`#career-section-${i}`}
             onClick={(e) => {
               e.preventDefault();
+              if(wizard){setStep(i);return;}
               document.getElementById(`career-section-${i}`)?.scrollIntoView({
                 block: "start",
                 behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -325,7 +332,7 @@ export function StudentCareerProfile({
       </nav>
       <form onSubmit={submit} className="career-profile-form">
         <fieldset disabled={busy} className="career-form-body">
-          {careerSections.map((section, i) => (
+          {careerSections.map((section, i) => (!wizard||step===i)&&(
             <section
               className="career-form-section"
               id={`career-section-${i}`}
@@ -397,6 +404,7 @@ export function StudentCareerProfile({
             </section>
           ))}
         </fieldset>
+        {wizard&&<div className="placement-actions"><button type="button" className="placement-secondary" disabled={step===0||busy} onClick={()=>setStep(i=>i-1)}>Previous step</button><button type="button" disabled={step===careerSections.length-1||busy} onClick={()=>setStep(i=>i+1)}>Next step</button></div>}
         <div className="career-save-bar">
           <span role="status">
             {busy

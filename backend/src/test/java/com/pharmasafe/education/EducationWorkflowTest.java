@@ -150,6 +150,21 @@ class EducationWorkflowTest {
   }
 
   @Test
+  void placementProfileUsesSameStudentOwnedCareerRecord() throws Exception {
+    register("career.placement",college,Set.of("ROLE_CASE_PROCESSOR"));
+    register("career.placement.other",college,Set.of("ROLE_CASE_PROCESSOR"));
+    String endpoint="/api/placement/profile";
+    mvc.perform(get(endpoint).with(as("career.placement"))).andExpect(status().isForbidden());
+    mvc.perform(get(endpoint).with(as("college.alpha"))).andExpect(status().isForbidden());
+    var draft=careerDraft(0);draft.put("city","Pune");draft.put("qualification","B_PHARM");
+    mvc.perform(put(endpoint).with(user("career.placement").roles("PLACEMENT_STUDENT")).with(csrf()).contentType("application/json").content(body(draft))).andExpect(status().isOk()).andExpect(jsonPath("$.careerProfile.city").value("Pune"));
+    mvc.perform(get(endpoint).with(user("career.placement").roles("PLACEMENT_STUDENT"))).andExpect(status().isOk()).andExpect(jsonPath("$.careerProfile.revision").value(1));
+    assertEquals("Pune",read("career.placement","/api/education/profile",200).path("careerProfile").path("city").asText());
+    assertEquals("",read("career.placement.other","/api/education/profile",200).path("careerProfile").path("city").asText());
+    mvc.perform(get("/api/education/profile").with(user("career.placement").roles("PLACEMENT_STUDENT"))).andExpect(status().isForbidden());
+  }
+
+  @Test
   void careerProfileRejectsMalformedInputsAndAcceptsCompleteCoreDetails() throws Exception {
     register("career.validated", college, Set.of("ROLE_CASE_PROCESSOR"));
     var d = careerDraft(0);

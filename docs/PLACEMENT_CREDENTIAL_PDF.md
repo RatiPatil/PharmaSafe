@@ -9,3 +9,7 @@ V33 expands the database authorization trigger to active college administrators 
 The PDF font is embedded; unsupported glyphs are represented by Unicode code points. The source student name remains unchanged in the database.
 
 Tests cover page-per-student output, selection, no accidental resets, tenant isolation, hash-based login, and session invalidation.
+
+## Updated register and placement profile
+
+See [Careers experience and credentials register](PLACEMENT_EXPERIENCE_UPDATE.md) for the revised multi-student table, whole-college issuance and onboarding. The original one-page-per-student bulk layout is superseded.
