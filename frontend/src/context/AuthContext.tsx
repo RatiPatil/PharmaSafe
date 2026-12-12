@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { User, AuthResponse } from '../types/auth';
-import { getApiUrl, getCsrfToken, refreshCsrfToken, setCsrfToken, fetchWithTimeout, fetchJsonWithTimeout, SESSION_EXPIRED_EVENT } from '../config/api';
+import { getApiUrl, getCsrfToken, refreshCsrfToken, setCsrfToken, fetchWithTimeout, fetchJsonWithTimeout, invalidateSessionRequests, SESSION_EXPIRED_EVENT } from '../config/api';
 
 interface AuthContextType {
  user: User | null; isAuthenticated: boolean; isLoading: boolean; isInitialLoading: boolean;
@@ -41,7 +41,7 @@ export const AuthProvider:React.FC<{children:ReactNode}>=({children})=>{
  },[cancelActive,prefetchCsrf]);
  useEffect(()=>{void restoreSession();return cancelActive;},[restoreSession,cancelActive]);
  useEffect(()=>{
-  const expire=()=>{cancelActive();setUser(null);setCsrfToken(null);setIsLoading(false);setIsInitialLoading(false);setError('Your session expired or your account access changed. Sign in again to continue.');setIsConnectionError(false);};
+  const expire=()=>{cancelActive();invalidateSessionRequests();setUser(null);setCsrfToken(null);setIsLoading(false);setIsInitialLoading(false);setError('Your session expired or your account access changed. Sign in again to continue.');setIsConnectionError(false);};
   window.addEventListener(SESSION_EXPIRED_EVENT,expire);return ()=>window.removeEventListener(SESSION_EXPIRED_EVENT,expire);
  },[cancelActive]);
  const login=async(username:string,password:string,intent?:{applicationRole?:string;loginMode?:'USER'|'ROLE_ADMIN'|'TEAM_LEAD';loginPortal?:'USER'|'COLLEGE_ADMIN'|'PLACEMENT_STUDENT'|'PLACEMENT_OFFICER'|'PLACEMENT_RECRUITER'}):Promise<boolean>=>{
@@ -60,7 +60,7 @@ export const AuthProvider:React.FC<{children:ReactNode}>=({children})=>{
     setUser(null);setCsrfToken(null);setError('Your credentials were accepted, but the browser session could not be established. Check cookie settings or contact your administrator.');return false;
    }
    if(verified.data.id!==data.user!.id){setUser(null);setError('Could not verify the signed-in account. Sign in again.');return false;}
-   setCsrfToken(null);setUser(verified.data);setError(null);setIsConnectionError(false);
+   invalidateSessionRequests();setUser(verified.data);setError(null);setIsConnectionError(false);
    // Protected mutations obtain a fresh CSRF token before sending. Prefetch need not block navigation.
    prefetchCsrf();return true;
   }catch{if(stillCurrent()){setIsConnectionError(true);setError('Unable to reach authentication server. Please verify backend service.');}return false;}
@@ -72,7 +72,7 @@ export const AuthProvider:React.FC<{children:ReactNode}>=({children})=>{
    const token=getCsrfToken();
    const response=await fetchWithTimeout(getApiUrl('/api/auth/logout'),{method:'POST',credentials:'include',headers:{Accept:'application/json',...(token?{'X-XSRF-TOKEN':token}:{})}});
    if(!response.ok&&response.status!==401)throw new Error('Logout failed');
-   if(current===generation.current){setUser(null);setError(null);setIsConnectionError(false);setCsrfToken(null);}
+   if(current===generation.current){invalidateSessionRequests();setUser(null);setError(null);setIsConnectionError(false);setCsrfToken(null);}
   }catch{
    if(current===generation.current)setError('Sign-out could not be confirmed. Check your connection and try again.');
   }finally{if(current===generation.current)setIsLoading(false);}

@@ -11,7 +11,7 @@ public class PlacementWorkflowController {
   private final PlacementWorkflowService p;
   public PlacementWorkflowController(PlacementWorkflowService p){this.p=p;}
   private Map<String,Boolean> ok(){return Map.of("success",true);}
-  @GetMapping public Map<String,Object> view(Authentication a){return p.overview(a.getName());}
+  @GetMapping public Map<String,Object> view(Authentication a,@RequestParam(required=false) String section){return p.overview(a.getName(),section);}
   @PostMapping("/drives") public Map<String,Long> drive(Authentication a,@Valid @RequestBody PlacementWorkflowService.Drive d){return Map.of("id",p.createDrive(a.getName(),d));}
   @PostMapping("/notifications/{id}/read") public Map<String,Boolean> read(Authentication a,@PathVariable long id){p.markRead(a.getName(),id);return ok();}
   @PostMapping("/drives/{id}/cancel") public Map<String,Boolean> cancel(Authentication a,@PathVariable long id,@Valid @RequestBody PlacementWorkflowService.Verification d){p.cancelDrive(a.getName(),id,d);return ok();}

@@ -43,9 +43,9 @@ export async function fetchJsonWithTimeout<T>(url: string, options: RequestInit 
     const operation = (async () => {
       const response = await fetch(url, { ...options, signal: controller.signal });
       const contentType = response.headers?.get?.('content-type');
-      if (contentType && !contentType.includes('application/json')) throw new ApiError('The server did not return a JSON response.', 502);
+      if (response.ok && response.status !== 204 && contentType && !contentType.includes('application/json')) throw new ApiError('The server did not return a JSON response.', 502);
       const data = typeof response.json === 'function' ? await response.json().catch(() => null) as T | null : null;
-      if (response.ok && data === null) throw new ApiError('The server returned an invalid JSON response.', 502);
+      if (response.ok && response.status !== 204 && data === null) throw new ApiError('The server returned an invalid JSON response.', 502);
       return { response, data };
     })();
     return await Promise.race([operation, cancelled]);
@@ -69,6 +69,13 @@ export function getApiUrl(path: string): string {
 // In-memory storage for CSRF token (required for cross-origin decoupled deployments
 // where frontend JavaScript cannot read HttpOnly/cross-site cookies via document.cookie)
 let csrfTokenMemory: string | null = null;
+let sessionGeneration = 0;
+
+/** Ignore responses from requests started before an authentication transition. */
+export function invalidateSessionRequests(): void {
+  sessionGeneration += 1;
+  csrfTokenMemory = null;
+}
 
 export function setCsrfToken(token: string | null): void {
   csrfTokenMemory = token;
@@ -94,6 +101,7 @@ export function getCsrfToken(): string | null {
  * Fetches fresh CSRF token from the backend /api/auth/csrf endpoint and stores it in memory.
  */
 export async function refreshCsrfToken(signal?: AbortSignal): Promise<string | null> {
+  const generation = sessionGeneration;
   try {
     const { response, data } = await fetchJsonWithTimeout<{ token?: string }>(getApiUrl('/api/auth/csrf'), {
       signal,
@@ -104,6 +112,7 @@ export async function refreshCsrfToken(signal?: AbortSignal): Promise<string | n
       }
     });
 
+    if (signal?.aborted || generation !== sessionGeneration) return null;
     if (response.status === 401 && typeof window !== 'undefined') {
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       return null;
@@ -127,6 +136,8 @@ export class ApiError extends Error {
 }
 /** JSON requests share session expiry handling. Failed writes are never automatically replayed. */
 export async function apiRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  const generation = sessionGeneration;
+  if (signal?.aborted) throw new DOMException('Request cancelled', 'AbortError');
   if (method !== 'GET' && body !== undefined) {
     const errors=validateInputPayload(path,body);
     const values=body as Record<string,unknown>;
@@ -135,44 +146,41 @@ export async function apiRequest<T>(path: string, method = 'GET', body?: unknown
     if(Object.keys(errors).length)throw new ApiError(Object.values(errors)[0],400);
   }
   if (method !== 'GET') {
-    const token = await refreshCsrfToken();
+    const token = await refreshCsrfToken(signal);
+    if (signal?.aborted || generation !== sessionGeneration) throw new DOMException('Request cancelled', 'AbortError');
     if (!token) throw new ApiError('Could not verify request security. Refresh and try again.', 403);
   }
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (signal?.aborted) abort();
-  signal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, AUTH_REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(getApiUrl(path), { method, credentials: 'include', signal: controller.signal,
+    const {response, data} = await fetchJsonWithTimeout<T & {errors?: Record<string, string>; message?: string}>(getApiUrl(path), {
+      method, credentials: 'include', signal,
       headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type':'application/json' }),
         ...(method === 'GET' ? {} : { 'X-XSRF-TOKEN': getCsrfToken() || '' }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+    if (signal?.aborted || generation !== sessionGeneration) throw new DOMException('Request cancelled', 'AbortError');
     if (response.status === 401) {
       if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       throw new ApiError('Your session expired. Sign in again to continue.', 401);
     }
-    const data = await response.json().catch(() => null);
     if (!response.ok) throw new ApiError((data?.errors ? Object.values(data.errors).join("; ") : data?.message) || (response.status === 403 ? 'You do not have permission for this action.' : `Request failed (${response.status}).`), response.status);
-    if (data === null && response.status !== 204) throw new ApiError('The server returned an invalid response. Refresh and try again.', 502);
     return data as T;
   } catch (error) {
-    if (error instanceof ApiError || signal?.aborted) throw error;
-    throw new ApiError(controller.signal.aborted ? 'The server did not respond in time. Try again.' : 'Could not reach the server. Check your connection and try again.', 0);
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', abort);
+    if (error instanceof ApiError || signal?.aborted || generation !== sessionGeneration) throw error;
+    throw new ApiError(error instanceof DOMException && error.name === 'AbortError' ? 'The server did not respond in time. Try again.' : 'Could not reach the server. Check your connection and try again.', 0);
   }
 }
 
 /** Download a session-authorized PDF without exposing a public document URL. */
 export async function downloadPdf(path: string, fileName: string, body?: unknown): Promise<void> {
+  const generation = sessionGeneration;
   const token=body===undefined?null:await refreshCsrfToken();
+  if(generation!==sessionGeneration)throw new ApiError('Account access changed. Request cancelled.', 401);
   if(body!==undefined&&!token)throw new ApiError('Could not verify request security. Refresh and try again.',403);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), body===undefined?AUTH_REQUEST_TIMEOUT_MS:180_000);
   try {
     const response = await fetch(getApiUrl(path), { credentials: 'include', signal: controller.signal, headers: { Accept: 'application/pdf', ...(body===undefined?{}:{'Content-Type':'application/json','X-XSRF-TOKEN':token!}) }, ...(body===undefined?{}:{method:'POST',body:JSON.stringify(body),cache:'no-store'}) });
+    if(generation!==sessionGeneration)throw new ApiError('Account access changed. Request cancelled.', 401);
     if (response.status === 401) {
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       throw new ApiError('Your session expired. Sign in again to download the document.', 401);
@@ -180,6 +188,7 @@ export async function downloadPdf(path: string, fileName: string, body?: unknown
     if (!response.ok) { const error = await response.json().catch(() => null); throw new ApiError(error?.message || `PDF download failed (${response.status}).`, response.status); }
     if (!response.headers.get('content-type')?.includes('application/pdf')) throw new ApiError('The server did not return a PDF document.', 502);
     const blob = await response.blob();
+    if(generation!==sessionGeneration)throw new ApiError('Account access changed. Request cancelled.', 401);
     const url = URL.createObjectURL(blob);const anchor = document.createElement('a');anchor.href = url;anchor.download = fileName;document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
     if (e instanceof ApiError) throw e;

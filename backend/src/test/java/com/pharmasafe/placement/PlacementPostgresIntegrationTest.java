@@ -104,6 +104,8 @@ class PlacementPostgresIntegrationTest {
     var view=workflow.overview("placement-test-student");
     for(String key:List.of("drives","stages","assessments","interviews","offers","outcomes","resumes","shares","savedJobs","notifications"))assertFalse(((List<?>)view.get(key)).isEmpty(),key);
     assertTrue(((List<?>)view.get("reports")).isEmpty());
+    assertEquals(Set.of("offers"),workflow.overview("placement-test-student","offers").keySet());
+    assertEquals(Set.of("offers","outcomes"),workflow.overview("placement-test-student","outcomes").keySet());
     assertFalse(((List<?>)workflow.overview("placement-test-tpo").get("reports")).isEmpty());
     var other=workflow.overview("placement-test-other-recruiter");for(String key:List.of("stages","assessments","interviews","offers","outcomes","shares"))assertTrue(((List<?>)other.get(key)).isEmpty(),key);
     assertTrue(((List<?>)workflow.overview("placement-test-other-tpo").get("reports")).isEmpty());

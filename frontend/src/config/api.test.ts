@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { getApiUrl, getCsrfToken, setCsrfToken, fetchWithTimeout, fetchJsonWithTimeout, AUTH_REQUEST_TIMEOUT_MS } from './api';
+import { getApiUrl, getCsrfToken, setCsrfToken, fetchWithTimeout, fetchJsonWithTimeout, AUTH_REQUEST_TIMEOUT_MS, apiRequest, invalidateSessionRequests, SESSION_EXPIRED_EVENT } from './api';
 
 describe('API Configuration & URL Normalization', () => {
   beforeEach(() => {
@@ -45,6 +45,31 @@ describe('API Configuration & URL Normalization', () => {
     vi.stubGlobal('fetch',vi.fn().mockImplementation(()=>new Promise(()=>{})));
     const result=expect(fetchJsonWithTimeout('/api/auth/me',{signal:controller.signal})).rejects.toMatchObject({name:'AbortError'});
     controller.abort();await result;expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('bounds workspace JSON bodies after response headers arrive', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok:true,json:()=>new Promise(()=>{})}));
+    const result = expect(apiRequest('/api/education/overview')).rejects.toMatchObject({status:0});
+    await vi.advanceTimersByTimeAsync(AUTH_REQUEST_TIMEOUT_MS);
+    await result;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores an obsolete unauthorized response after an account transition', async () => {
+    let complete!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { complete = resolve; })));
+    const expired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    try {
+      const result = expect(apiRequest('/api/education/overview')).rejects.toMatchObject({name:'AbortError'});
+      invalidateSessionRequests();
+      complete(new Response('{"message":"Expired"}', {status:401,headers:{'Content-Type':'application/json'}}));
+      await result;
+      expect(expired).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
+    }
   });
 
   it('normalizes relative API paths correctly', () => {
