@@ -39,7 +39,7 @@ export function HomeContent() {
       <section className="ph-home-hero" aria-labelledby="home-title">
         <div className="ph-home-copy">
           <p className="ph-kicker">
-            <span /> CONNECTED PHARMACOVIGILANCE
+            <span /> PHARMACOVIGILANCE & CAREER DEVELOPMENT
           </p>
           <h1 id="home-title">
             Safer decisions.
@@ -47,10 +47,10 @@ export function HomeContent() {
             <em>Stronger together.</em>
           </h1>
           <p className="ph-home-lead">
-            College training and placement workspace
+            Practical training. Career opportunities.
           </p>
           <p className="ph-home-description">
-            Open your assignments, review student progress or manage campus recruitment.
+            One platform for pharmacy students, colleges and safety teams to manage learning, review work and connect with employers.
           </p>
           <div className="ph-home-access">
             <span>
@@ -64,7 +64,7 @@ export function HomeContent() {
               </p>
             </div>
           </div>
-          <div className="ph-hero-actions"><a className="ph-career-link" href="#/careers"><GraduationCap size={19}/> Open PharmaSafe Careers <ArrowUpRight size={16}/></a><a className="ph-register-link" href="#/students/register">Register as a student <ArrowRight size={16}/></a></div>
+          <div className="ph-hero-actions"><a className="ph-career-link" href="#/careers"><GraduationCap size={19}/> Explore careers <ArrowUpRight size={16}/></a><a className="ph-register-link" href="#/students/register">Register as a student <ArrowRight size={16}/></a></div>
 
         </div>
         <figure className="ph-home-photo">
@@ -78,7 +78,7 @@ export function HomeContent() {
         </figure>
       </section>
       <section className="ph-pathways" aria-label="Choose your PharmaSafe workspace">
-        {[{icon:GraduationCap,title:"Student learning",text:"Seven safety domains, structured practical assignments and reviewed evidence.",href:"#/students/register",action:"Explore student learning"},{icon:ShieldCheck,title:"College administration",text:"College administration, training progress and secure placement credential issuance.",href:"#/login/college-administration",action:"College administration"},{icon:BriefcaseBusiness,title:"Careers and placement",text:"Placement profile, college opportunities, recruitment activities and applications.",href:"#/careers",action:"Explore the Careers portal"}].map(({icon:Icon,title,text,href,action})=><article key={title}><span><Icon size={23}/></span><h2>{title}</h2><p>{text}</p><a href={href}>{action}<ArrowUpRight size={16}/></a></article>)}
+        {[{icon:GraduationCap,title:"Student learning",text:"Seven safety domains, structured practical assignments and reviewed evidence.",href:"#/students/register",action:"Register as a student"},{icon:ShieldCheck,title:"College administration",text:"College administration, training progress and secure placement credential issuance.",href:"#/login/college-administration",action:"College administration"},{icon:BriefcaseBusiness,title:"Careers and placement",text:"Placement profile, college opportunities, recruitment activities and applications.",href:"#/careers",action:"Browse placement opportunities"}].map(({icon:Icon,title,text,href,action})=><article key={title}><span><Icon size={23}/></span><h2>{title}</h2><p>{text}</p><a href={href}>{action}<ArrowUpRight size={16}/></a></article>)}
       </section>
       <section className="ph-workflow" aria-labelledby="home-workflow-title">
         <div className="ph-section-heading">
