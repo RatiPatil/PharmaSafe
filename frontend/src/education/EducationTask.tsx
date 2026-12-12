@@ -322,7 +322,7 @@ export function EducationTask({
                     }
                   />
                 </label>
-                {data.workbenchVersion === 2 && data.workbenchSpec && (
+                {(data.workbenchVersion ?? 1) >= 2 && data.workbenchSpec && (
                   <IndustryWorkbook
                     id={id}
                     spec={data.workbenchSpec}
@@ -475,7 +475,7 @@ export function EducationTask({
                     </div>
                   ))}
                 </dl>
-                {s.structuredWork?.version === 2 && (
+                {s.structuredWork && (s.structuredWork.version ?? 0) >= 2 && (
                   <>
                     <details className="edu-work-inputs">
                       <summary>

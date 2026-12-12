@@ -1762,6 +1762,44 @@ class EducationWorkflowTest {
   }
 
   @Test
+  void practicalAssignmentsKeepScopeAndPreserveSourceForAllDomains() throws Exception {
+    register("student.practical", college, Set.of());
+    for (var domain : domains.all) approve("college.alpha", "student.practical", domain.code());
+    String code = jdbc.queryForObject("SELECT s.student_code FROM edu_students s JOIN users u ON u.id=s.user_id WHERE u.username='student.practical'", String.class);
+    for (var domain : domains.all) {
+      String stage=domain.stages().get(0);
+      var assignment=new LinkedHashMap<String,Object>();
+      assignment.put("collegeId",college);assignment.put("domain",domain.code());assignment.put("stage",stage);
+      assignment.put("title","Practical "+domain.name());assignment.put("description","Fictional source packet");
+      assignment.put("instructions","Complete source decisions and stage deliverable");
+      assignment.put("dueAt",Instant.now().plusSeconds(86400).toString());assignment.put("recipientMode","INDIVIDUAL");assignment.put("studentCode",code);
+      assignment.put("structuredWork",true);assignment.put("practicalWork",true);
+      long id=send("college.alpha","/api/education/tasks",assignment,201).get(0).path("id").asLong();
+      var task=read("student.practical","/api/education/tasks/"+id,200);
+      assertEquals(3,task.path("workbenchVersion").asInt());
+      assertTrue(task.path("workbenchSpec").path("packet").path("rows").isArray());
+      var input=new LinkedHashMap<String,String>();
+      for(var f:PracticalWorkbench.spec(domain.code(),stage).fields())
+        input.put(f.key(),f.type().equals("date")?"2026-09-11":f.choices().isEmpty()?"Training source rationale":f.choices().get(0));
+      var preview=send("student.practical","/api/education/tasks/"+id+"/workbench/preview",Map.of("workbook",input),200);
+      assertEquals(3,preview.path("version").asInt());
+      send("college.beta","/api/education/tasks/"+id+"/workbench/preview",Map.of("workbook",input),403);
+      var evidence=new LinkedHashMap<String,String>();
+      for(var f:domain.evidenceFields()) evidence.put(f.key(),f.choices().isEmpty()?"Training narrative":f.choices().get(0));
+      var data=new LinkedHashMap<String,Object>();
+      data.put("expectedVersion",task.path("rowVersion").asLong());data.put("status","SUBMITTED");data.put("progress",100);
+      data.put("workDone","Reviewed the fictional source packet");data.put("pendingWork","");data.put("remainingWork","");
+      data.put("evidence",evidence);data.put("workbook",input);
+      var part=new MockMultipartFile("data","data.json","application/json",body(data));
+      var saved=parse(mvc.perform(multipart("/api/education/tasks/"+id+"/submissions").file(part).with(as("student.practical")).with(csrf())).andExpect(status().isCreated()).andReturn());
+      var snapshot=saved.path("submissions").path("content").get(0).path("structuredWork");
+      assertEquals(3,snapshot.path("version").asInt());assertTrue(snapshot.path("sourcePacket").path("rows").isArray());
+      read("college.beta","/api/education/tasks/"+id,403);
+      send("college.alpha","/api/education/tasks/"+id+"/review",Map.of("expectedVersion",saved.path("rowVersion").asLong(),"outcome","COMPLETED","feedback","Reviewed source decisions"),200);
+    }
+  }
+
+  @Test
   void structuredWorkIsSavedForEveryDomainAndPrivateResultsReachPreservedPdf() throws Exception {
     register("student.industry", college, Set.of());
     for (var domain : domains.all) approve("college.alpha", "student.industry", domain.code());

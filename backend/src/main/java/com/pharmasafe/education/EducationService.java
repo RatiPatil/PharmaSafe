@@ -105,7 +105,7 @@ public class EducationService {
       @Size(max = 100)
           Set<@Pattern(regexp = "(?:ST-[0-9]{6,18}|[A-Z0-9][A-Z0-9-]{2,15}-[0-9]{4,15})") String>
               studentCodes,
-      boolean structuredWork) {}
+      boolean structuredWork, Boolean practicalWork) {}
 
   public record Submit(
       @NotNull @PositiveOrZero Long expectedVersion,
@@ -1160,7 +1160,7 @@ public class EducationService {
       t.instructions = d.instructions.trim();
       t.dueAt = d.dueAt.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
       t.requireDocument = d.requireDocument;
-      t.workbenchVersion = d.structuredWork ? 2 : 1;
+      t.workbenchVersion = d.structuredWork ? (Boolean.TRUE.equals(d.practicalWork) ? 3 : 2) : 1;
       t.status = "NOT_STARTED";
       t.createdAt = Instant.now();
       t.updatedAt = t.createdAt;
@@ -1248,6 +1248,7 @@ public class EducationService {
     var t = authorizedTask(a, id, false);
     var v = taskView(t);
     if (t.workbenchVersion == 2) v.put("workbenchSpec", workbench.spec(t.domain, t.stage));
+    if (t.workbenchVersion == 3) v.put("workbenchSpec", PracticalWorkbench.spec(t.domain, t.stage));
     v.put(
         "submissions",
         paged(
@@ -1300,11 +1301,13 @@ public class EducationService {
       throw new AccessDeniedException("Only the assigned student can calculate draft work");
     var t = authorizedTask(a, id, false);
     membership(a, t.domain, false);
-    if (t.workbenchVersion != 2)
+    if (t.workbenchVersion == 1)
       throw new IllegalArgumentException("This assignment uses the legacy evidence form");
     if (t.archived || Set.of("SUBMITTED", "COMPLETED").contains(t.status))
       throw new IllegalArgumentException("This assignment is not editable");
-    return workbench.evaluate(t.domain, t.stage, values, false);
+    return t.workbenchVersion == 3
+        ? PracticalWorkbench.evaluate(t.domain, t.stage, values, false)
+        : workbench.evaluate(t.domain, t.stage, values, false);
   }
 
   @Transactional
@@ -1325,9 +1328,11 @@ public class EducationService {
           "Resolve pending and remaining work before final submission");
     domains.evidence(t.domain, d.evidence, finalWork);
     var structured =
-        t.workbenchVersion == 2
-            ? workbench.evaluate(t.domain, t.stage, d.workbook, finalWork)
-            : Map.<String, Object>of();
+        t.workbenchVersion == 3
+            ? PracticalWorkbench.evaluate(t.domain, t.stage, d.workbook, finalWork)
+            : t.workbenchVersion == 2
+                ? workbench.evaluate(t.domain, t.stage, d.workbook, finalWork)
+                : Map.<String, Object>of();
     if (t.workbenchVersion == 1 && d.workbook != null && !d.workbook.isEmpty())
       throw new IllegalArgumentException("Legacy assignments do not accept structured workbooks");
     if (finalWork

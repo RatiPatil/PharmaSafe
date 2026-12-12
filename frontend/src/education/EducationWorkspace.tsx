@@ -1,7 +1,7 @@
 import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { CareerCompletion, type CareerProfile } from "./StudentCareerProfile";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   GraduationCap,
   LayoutDashboard,
@@ -30,7 +30,7 @@ import { AccessDialog } from "../workspaces/AccessDialog";
 import { dateTime } from "../workspaces/model";
 import { EducationReports } from "./EducationReports";
 import { GrantStudentAccess } from "./GrantStudentAccess";
-import { EducationTask } from "./EducationTask";
+const EducationTask = lazy(() => import("./EducationTask").then(m => ({ default: m.EducationTask })));
 import {
   CollegeTools,
   StudentTools,
@@ -78,6 +78,7 @@ const emptyAssignment = () => ({
   studentCode: "",
   requireDocument: false,
   structuredWork: true,
+  practicalWork: true,
   sourceOrderId: null as number | null,
   studentCodes: "",
 });
@@ -295,15 +296,15 @@ export function EducationWorkspace() {
   }, [user?.role]);
   useEffect(() => {
     const tick = setInterval(() => {
-      if (!dirtyRef.current && pendingReads.current === 0 && document.visibilityState === "visible" && !["profile","settings","reports"].includes(route.section)) setPoll(v=>v+1);
+      if (selected === null && !dirtyRef.current && pendingReads.current === 0 && document.visibilityState === "visible" && !["profile","settings","reports"].includes(route.section)) setPoll(v=>v+1);
     }, 15000);
     return () => clearInterval(tick);
-  }, [pendingReads, route.section]);
+  }, [pendingReads, route.section, selected]);
   useEffect(() => {
     if (route.section !== "assign") return;
     const changed = Object.entries(assignment).some(
       ([k, v]) =>
-        k !== "recipientMode" && k !== "stage" && k !== "structuredWork" && !!v,
+        k !== "recipientMode" && k !== "stage" && k !== "structuredWork" && k !== "practicalWork" && !!v,
     );
     setDirty(changed);
   }, [assignment, route.section]);
@@ -1001,6 +1002,7 @@ export function EducationWorkspace() {
                   </section>
                 )}
               {selected !== null ? (
+                <Suspense fallback={<section className="ws-card" role="status">Opening assignment workspace…</section>}>
                 <EducationTask
                   key={selected}
                   id={selected}
@@ -1016,6 +1018,7 @@ export function EducationWorkspace() {
                   onSaved={reload}
                   onDirty={setDirty}
                 />
+                </Suspense>
               ) : route.section === "dashboard" ? (
                 <>
                   <div className="edu-metrics">
@@ -1386,6 +1389,10 @@ export function EducationWorkspace() {
                       }
                     }}
                   >
+                    {!assignment.sourceOrderId && <div className="edu-wide edu-practice-template">
+                      <div><strong>Practical assignment starter</strong><p>Use a fictional source packet for {domain.name}. The student makes individual operational decisions, records the stage deliverable and submits for review.</p></div>
+                      <button type="button" onClick={()=>setAssignment(v=>({...v,structuredWork:true,practicalWork:true,title:domain.name+" · "+(v.stage||domain.stages[0]),description:"Complete the fictional industry source packet for "+(v.stage||domain.stages[0])+".",instructions:"Inspect every source record, enter the operational decisions, document your stage deliverable, evidence references and next action. Calculate / validate before submitting."}))}>Use practical starter</button>
+                    </div>}
                     <label>
                       Task title
                       <input
@@ -1520,6 +1527,7 @@ export function EducationWorkspace() {
                       />
                       Require structured industry workbench evidence
                     </label>
+                    {assignment.structuredWork && <label className="edu-checkbox"><input type="checkbox" checked={assignment.practicalWork} onChange={e=>setAssignment(v=>({...v,practicalWork:e.target.checked}))}/>Include hands-on training source packet</label>}
                     <p className="edu-wide">
                       Structured work adds validated domain-specific inputs and
                       calculated outputs. Older assignments keep their original
@@ -1589,6 +1597,7 @@ export function EducationWorkspace() {
                             .slice(0, 16),
                           requireDocument: o.requireDocument,
                           structuredWork: true,
+                          practicalWork: true,
                           recipientMode: "INDIVIDUAL",
                           studentCode: "",
                           studentCodes: "",

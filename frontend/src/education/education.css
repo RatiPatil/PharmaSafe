@@ -987,3 +987,23 @@
 .edu-receipt-id-value code{min-width:0;overflow-wrap:anywhere}
 
 .edu-industry-workbench{border:1px solid #cfdeec;border-radius:14px;padding:24px;background:#f9fbff}.edu-industry-workbench legend{display:flex;align-items:center;gap:8px;font-weight:700;padding:0 10px;color:#244e70}.edu-industry-workbench>ol{padding-left:22px;color:#577086;font-size:13px;line-height:1.9;margin:16px 0 24px}.edu-work-matrix{border:1px solid #d8e5f0;border-radius:10px;padding:16px;background:white;margin:18px 0}.edu-work-matrix strong{font-size:13px;color:#315a77}.edu-work-matrix table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}.edu-work-matrix td,.edu-work-matrix th{padding:10px;border:1px solid #dce6f1;text-align:left}.edu-work-note{padding:14px;background:#edf4fa;border-left:3px solid #4783a9;border-radius:6px;color:#4b6b85;line-height:1.6}.edu-work-results{margin:22px 0;padding:20px;border:1px solid #c9e2da;background:#f2faf7;border-radius:12px}.edu-work-results h3{display:flex;gap:9px;align-items:center;color:#266653;font-size:16px}.edu-work-results dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 0}.edu-work-results dt{font-size:11px;color:#58796d;text-transform:uppercase;letter-spacing:.5px}.edu-work-results dd{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#254e40;font-size:13px;line-height:1.6}.edu-work-inputs{background:#f5f8fc;border-radius:10px;padding:15px;margin:15px 0}.edu-work-inputs summary{cursor:pointer;font-weight:650;color:#315573}.edu-work-inputs dl{margin-top:15px}@media(max-width:600px){.edu-industry-workbench{padding:16px}.edu-work-results dl{grid-template-columns:1fr}.edu-work-results{padding:16px}}
+
+/* Domain practical work: self-contained source desk, no extra network fetches. */
+.edu-practical-desk{margin:20px 0;border:1px solid #d5e3ee;border-radius:16px;background:#fff;overflow:hidden;min-width:0}
+.edu-practical-desk>header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding:22px;background:#eef5fa;border-bottom:1px solid #d5e3ee}
+.edu-practical-desk h3{margin:8px 0;color:#163b55;font-size:19px;font-weight:750}
+.edu-practical-desk p,.edu-practice-template p{margin:5px 0;color:#50677a;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
+.edu-practice-tag,.edu-practice-id{display:inline-block;font-size:11px;font-weight:750;letter-spacing:.04em;color:#23617d;background:#e1edf5;padding:5px 8px;border-radius:6px}
+.edu-practice-progress{display:grid;gap:5px;min-width:110px;color:#264e6a;font-size:11px}
+.edu-practice-progress strong{font-size:24px;line-height:1.15}
+.edu-practice-progress progress{width:100%;height:8px;accent-color:#147b83}
+.edu-practical-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,0.65fr);gap:16px;align-items:center;padding:14px 20px;border-bottom:1px solid #e5edf3}
+.edu-practical-row:last-child{border-bottom:0}
+.edu-practical-row label{display:grid;gap:6px;font-size:12px;font-weight:650;color:#294c65;min-width:0}
+.edu-practical-row select{width:100%;min-width:0;padding:9px;border:1px solid #c6d7e5;background:#fff;color:#183b52;border-radius:8px;font-size:13px}
+.edu-practical-row select:focus-visible{outline:2px solid #25849b;outline-offset:2px}
+.edu-practice-template{display:flex;gap:16px;align-items:center;justify-content:space-between;border:1px solid #d7e5ef;background:#f3f8fc;border-radius:12px;padding:16px}
+.edu-practice-template button{flex-shrink:0}
+.edu-practice-source{padding:12px;border:1px solid #d9e5ef;border-radius:8px;margin:10px 0}
+.edu-practice-source summary{cursor:pointer;font-weight:650}
+@media(max-width:600px){.edu-practical-desk>header,.edu-practice-template{flex-direction:column;padding:14px}.edu-practical-row{grid-template-columns:1fr;padding:12px 14px;gap:8px}.edu-practice-progress{width:100%}.edu-industry-workbench{padding:12px;min-width:0}.edu-practice-template button{width:100%}}
