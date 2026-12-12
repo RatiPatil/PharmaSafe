@@ -102,7 +102,9 @@ class PlacementPostgresIntegrationTest {
     transaction(()->workflow.outcome("placement-test-student",offer,new PlacementWorkflowService.Outcome("INTERNSHIP_COMPLETED",LocalDate.now(),"Synthetic completion")));
     write(()->workflow.saveJob("placement-test-student",job));
     var view=workflow.overview("placement-test-student");
-    for(String key:List.of("drives","stages","assessments","interviews","offers","outcomes","resumes","shares","savedJobs","reports","notifications"))assertFalse(((List<?>)view.get(key)).isEmpty(),key);
+    for(String key:List.of("drives","stages","assessments","interviews","offers","outcomes","resumes","shares","savedJobs","notifications"))assertFalse(((List<?>)view.get(key)).isEmpty(),key);
+    assertTrue(((List<?>)view.get("reports")).isEmpty());
+    assertFalse(((List<?>)workflow.overview("placement-test-tpo").get("reports")).isEmpty());
     var other=workflow.overview("placement-test-other-recruiter");for(String key:List.of("stages","assessments","interviews","offers","outcomes","shares"))assertTrue(((List<?>)other.get(key)).isEmpty(),key);
     assertTrue(((List<?>)workflow.overview("placement-test-other-tpo").get("reports")).isEmpty());
     assertThrows(AccessDeniedException.class,()->workflow.offerData("placement-test-other-recruiter",offer));

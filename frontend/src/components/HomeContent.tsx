@@ -1,6 +1,5 @@
 import {
   ArrowUpRight,
-  CheckCircle2,
   ClipboardList,
   FileCheck2,
   GraduationCap,
@@ -48,10 +47,10 @@ export function HomeContent() {
             <em>Stronger together.</em>
           </h1>
           <p className="ph-home-lead">
-            Industry practice, verified learning and career opportunity — together.
+            College training and placement workspace
           </p>
           <p className="ph-home-description">
-            A connected platform for pharmacy colleges, students and safety teams. Learn through practical assignments, build your professional profile and take the next step toward your career.
+            Open your assignments, review student progress or manage campus recruitment.
           </p>
           <div className="ph-home-access">
             <span>
@@ -66,14 +65,7 @@ export function HomeContent() {
             </div>
           </div>
           <div className="ph-hero-actions"><a className="ph-career-link" href="#/careers"><GraduationCap size={19}/> Open PharmaSafe Careers <ArrowUpRight size={16}/></a><a className="ph-register-link" href="#/students/register">Register as a student <ArrowRight size={16}/></a></div>
-          <div className="ph-home-tags">
-            <span>
-              <CheckCircle2 size={15} /> Role-based access
-            </span>
-            <span>
-              <CheckCircle2 size={15} /> Connected learning
-            </span>
-          </div>
+
         </div>
         <figure className="ph-home-photo">
           <img
@@ -83,27 +75,10 @@ export function HomeContent() {
             height="933"
             fetchPriority="high"
           />
-          <div className="ph-photo-label">
-            <ShieldCheck size={16} /> PHARMASAFE SAFETY SUITE
-          </div>
-          <figcaption>
-            <span>CARE STARTS WITH CLARITY</span>
-            <p>
-              Better connected.
-              <br />
-              Better informed.
-            </p>
-            <div>
-              <span /> People. Process. Evidence.
-            </div>
-          </figcaption>
-          <span className="ph-photo-corner" aria-hidden="true">
-            <ArrowUpRight size={24} />
-          </span>
         </figure>
       </section>
       <section className="ph-pathways" aria-label="Choose your PharmaSafe workspace">
-        {[{icon:GraduationCap,title:"Learn by doing",text:"Seven safety domains, structured practical assignments and reviewed evidence.",href:"#/students/register",action:"Explore student learning"},{icon:ShieldCheck,title:"Manage with confidence",text:"College administration, training progress and secure placement credential issuance.",href:"#/login/college-administration",action:"College administration"},{icon:BriefcaseBusiness,title:"Build your career",text:"Placement profile, college opportunities, recruitment activities and applications.",href:"#/careers",action:"Explore the Careers portal"}].map(({icon:Icon,title,text,href,action})=><article key={title}><span><Icon size={23}/></span><h2>{title}</h2><p>{text}</p><a href={href}>{action}<ArrowUpRight size={16}/></a></article>)}
+        {[{icon:GraduationCap,title:"Student learning",text:"Seven safety domains, structured practical assignments and reviewed evidence.",href:"#/students/register",action:"Explore student learning"},{icon:ShieldCheck,title:"College administration",text:"College administration, training progress and secure placement credential issuance.",href:"#/login/college-administration",action:"College administration"},{icon:BriefcaseBusiness,title:"Careers and placement",text:"Placement profile, college opportunities, recruitment activities and applications.",href:"#/careers",action:"Explore the Careers portal"}].map(({icon:Icon,title,text,href,action})=><article key={title}><span><Icon size={23}/></span><h2>{title}</h2><p>{text}</p><a href={href}>{action}<ArrowUpRight size={16}/></a></article>)}
       </section>
       <section className="ph-workflow" aria-labelledby="home-workflow-title">
         <div className="ph-section-heading">

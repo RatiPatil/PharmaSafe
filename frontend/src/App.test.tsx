@@ -222,6 +222,7 @@ describe('PharmaSafe Frontend - Stage 2 Authentication', () => {
 
   it('navigates to dashboard on successful login and logs out cleanly', async () => {
     let isAuthenticated = false;
+    let logoutAttempts = 0;
 
     const mockFetch = vi.fn().mockImplementation((url: string, options?: RequestInit) => {
       if (url.includes('/api/auth/csrf')) {
@@ -265,6 +266,7 @@ describe('PharmaSafe Frontend - Stage 2 Authentication', () => {
         return Promise.resolve({ ok: true, json: async () => [] });
       }
       if (url.includes('/api/auth/logout') && options?.method === 'POST') {
+        if (++logoutAttempts === 1) return Promise.resolve({ok:false,status:503});
         isAuthenticated = false;
         return Promise.resolve({
           ok: true,
@@ -296,6 +298,7 @@ describe('PharmaSafe Frontend - Stage 2 Authentication', () => {
     // Logout
     fireEvent.click(screen.getByRole('button', { name: /Log Out/i }));
 
+    fireEvent.click(await screen.findByRole('button',{name:'Retry sign out'}));
     // Verify return to login page
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Sign in to PharmaSafe' })).toBeInTheDocument();

@@ -904,3 +904,32 @@ html:has(.ws-shell) { scroll-padding-top: 104px; }
   html:has(.edu-shell) { scroll-padding-top: 190px; }
   #root .edu-shell .ws-content :is(button, input, select, textarea, a[href]) { scroll-margin-top: 190px; }
 }
+
+/* Shared workspace density and the public entry point. */
+#root :is(.placement-main,.ws-content,.ph-home-main) {min-width:0;color:var(--color-text-main)}
+#root :is(.placement-main>header h1,.ws-heading h1,.ph-pathways h2) {font-size:clamp(1.15rem,2vw,1.55rem);line-height:1.25;letter-spacing:-.025em}
+#root .ph-home-hero {min-height:0;border-radius:12px;background:var(--color-surface-subtle)}
+#root .ph-home-copy {padding:clamp(20px,3vw,36px)}
+#root .ph-home-copy h1 {font-size:clamp(28px,3vw,40px);line-height:1.12;letter-spacing:-.035em}
+#root .ph-home-photo {min-height:0;max-height:350px;align-self:stretch}
+#root .ph-pathways article {padding:18px;border-radius:10px;box-shadow:none}
+#root .placement-shell {background:var(--color-page-bg);color:var(--color-text-main)}
+#root .placement-sidebar {background:var(--color-navy);color:white;padding:16px 12px;overscroll-behavior:contain}
+#root .placement-sidebar nav {gap:3px}
+#root .placement-sidebar nav button {padding:9px 12px;font-size:13px;border-radius:6px}
+#root .placement-sidebar nav button[aria-current=page] {background:#294c68;border-left-color:#8fc8e9;color:white}
+#root .placement-main {padding:clamp(14px,2.2vw,30px)}
+#root .placement-main>header,#root .placement-panel,#root .placement-job,#root .placement-metrics article {background:white;border:1px solid var(--color-border);border-radius:10px;padding:16px;box-shadow:none;animation:none}
+#root .placement-hero {background:var(--color-navy);padding:20px;border-radius:10px;box-shadow:none}
+#root .placement-hero::after {display:none}
+#root .placement-hero h2 {font-size:clamp(18px,2vw,24px)}
+#root .placement-avatar {width:44px;height:44px;border-radius:8px}
+#root .placement-metrics strong {font-size:24px;color:var(--color-navy)}
+#root .placement-form :is(input,select,textarea),#root .placement-search input {border-color:var(--color-border);background:white;border-radius:6px}
+#root .placement-table-scroll th {background:var(--color-surface-subtle);color:var(--color-text-secondary)}
+@media(min-width:761px) {
+ #root .placement-shell {grid-template-columns:220px minmax(0,1fr)}
+ #root .placement-sidebar {position:sticky;top:0;height:100dvh;align-self:start;overflow-y:auto}
+}
+.session-alert {position:sticky;top:0;z-index:120;background:#fff4dd;color:#563a0b;padding:10px 16px;border-bottom:1px solid #d8bc84;font-size:14px}
+.session-alert button {font:inherit;text-decoration:underline;margin-left:8px}

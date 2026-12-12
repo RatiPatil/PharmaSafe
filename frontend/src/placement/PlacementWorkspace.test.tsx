@@ -29,3 +29,11 @@ it("opens a new placement student's onboarding and saves through the placement-o
  await waitFor(()=>expect(m.api).toHaveBeenCalledWith("/api/placement/profile","PUT",expect.objectContaining({expectedVersion:0,phone:"9876543210"})));
  fireEvent.click(screen.getByRole("button",{name:"Next step"}));expect(screen.getByText("Step 2 of 5 · Education")).toBeInTheDocument();
 });
+it("redirects a student report bookmark to overview without requesting aggregate records",async()=>{
+ window.history.replaceState(null,"","/#/placement/reports");
+ render(<PlacementWorkspace/>);
+ await screen.findByText("Recent opportunities");
+ expect(window.location.hash).toBe("#/placement/overview");
+ expect(screen.queryByRole("button",{name:"Placement reports"})).toBeNull();
+ expect(m.api.mock.calls.some(([path])=>path.includes("/workflow"))).toBe(false);
+});

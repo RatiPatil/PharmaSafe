@@ -82,7 +82,7 @@ export function PublicAccess(){
  }catch(e){setError(e instanceof Error?e.message:'Unable to complete request.');}finally{setBusy(false);}}
  const registration=route.startsWith('#/register')||!!portalRole&&portalTab==='register',forgot=route.startsWith('#/forgot-password'),reset=route.startsWith('#/reset-password');
  const collegeAdministration=route.split('?')[0]==='#/login/college-administration';
- const login=route.startsWith('#/login')||route.startsWith('#/workspace')||route.startsWith('#/processing-teams')||route.startsWith('#/medical-teams')||!!portalRole&&!registration;
+ const login=route.startsWith('#/login')||route.startsWith('#/workspace')||route.startsWith('#/education')||route.startsWith('#/meetings')||route.startsWith('#/processing-teams')||route.startsWith('#/medical-teams')||!!portalRole&&!registration;
  const field=(key:string,label:string,type='text',maxLength=128,required=true,isDetail=false)=>{
   const state=isDetail?details:values, update=isDetail?setDetails:setValues;
   const options=registrationOptions[key];

@@ -14,8 +14,13 @@ const ProcessingTeamWorkspace=lazy(()=>import('./workspaces/ProcessingTeamWorksp
 const RoleWorkspace=lazy(()=>import('./components/RoleWorkspace').then(module=>({default:module.RoleWorkspace})));
 class WorkspaceLoadBoundary extends Component<{children:React.ReactNode},{failed:boolean}> {
  state={failed:false};
+ componentDidUpdate(previous:Readonly<{children:React.ReactNode}>){if(this.state.failed && previous.children !== this.props.children)this.setState({failed:false});}
  static getDerivedStateFromError(){return {failed:true};}
- render(){return this.state.failed?<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB] p-6"><section className="bg-white rounded-xl border border-[#DCE4EE] p-7 max-w-md"><h1 className="font-semibold text-lg text-[#102A43]">Workspace could not load</h1><p className="my-4 text-sm text-[#52657A]">Check your connection and reload to open your workspace.</p><button className="bg-[#102A43] text-white px-4 py-2 rounded-lg" onClick={()=>window.location.reload()}>Reload workspace</button></section></main>:this.props.children;}
+ render(){return this.state.failed?<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB] p-6"><section className="bg-white rounded-xl border border-[#DCE4EE] p-7 max-w-md"><h1 className="font-semibold text-lg text-[#102A43]">Workspace could not load</h1><p className="my-4 text-sm text-[#52657A]">Reload to retry this workspace, or sign out to choose another account.</p><button className="bg-[#102A43] text-white px-4 py-2 rounded-lg" onClick={()=>window.location.reload()}>Reload workspace</button> <RecoverySignOut/></section></main>:this.props.children;}
+}
+function RecoverySignOut(){
+ const {logout}=useAuth();
+ return <button className="px-4 py-2" onClick={()=>void logout().then(()=>{window.location.hash="/login"})}>Sign out</button>;
 }
 const AppContent:React.FC=()=>{
  const {isAuthenticated,user}=useAuth();
@@ -23,10 +28,10 @@ const AppContent:React.FC=()=>{
  useEffect(()=>{const change=()=>queueMicrotask(()=>setRoute(window.location.hash));window.addEventListener('hashchange',change);window.addEventListener('popstate',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('popstate',change);};},[]);
  const placementRole=["ROLE_PLACEMENT_STUDENT","ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER"].includes(user?.role||"");
  if((route.startsWith("#/careers")||route.startsWith("#/placement")&&(!isAuthenticated||user?.role==="ROLE_STUDENT"))&&!placementRole)return <WorkspaceLoadBoundary><Suspense fallback={<main role="status">Opening Careers…</main>}><CareersPortal/></Suspense></WorkspaceLoadBoundary>;
- const education=['ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')||route.startsWith('#/education');
+ const education=['ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/education'));
  if(route.split('?')[0]==='#/students/register')return <WorkspaceLoadBoundary><Suspense fallback={<main><p role="status">Opening student registration…</p></main>}><StudentRegistration/></Suspense></WorkspaceLoadBoundary>;
- const medical=user?.role==='ROLE_MEDICAL_TEAM_LEAD'||route.startsWith('#/medical-teams')||(!route.startsWith('#/workspace')&&!!user?.medicalTeamId);
- const processing=user?.role==='ROLE_CASE_TEAM_LEAD'||route.startsWith('#/processing-teams')||(!route.startsWith('#/workspace')&&(!!user?.processingTeamId));
+ const medical=user?.role==='ROLE_MEDICAL_TEAM_LEAD'||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/medical-teams'))||(!route.startsWith('#/workspace')&&!!user?.medicalTeamId);
+ const processing=user?.role==='ROLE_CASE_TEAM_LEAD'||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/processing-teams'))||(!route.startsWith('#/workspace')&&(!!user?.processingTeamId));
  // Render immediately while session restoration runs in the background. Protected
  // content is still rendered only after the server verifies the current account.
  const employeeRegistration=['#/access/ROLE_CASE_PROCESSOR/register','#/access/ROLE_MEDICAL_REVIEWER/register'].includes(route.split('?')[0]);

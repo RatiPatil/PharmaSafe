@@ -335,7 +335,7 @@ export function EducationWorkspace() {
   },[refresh,read]);
   useEffect(() => {
     const c = new AbortController();
-    read<College[]>("/api/education/colleges"+(route.domain?"?domain="+route.domain:""),c.signal).then(v=>{if(!c.signal.aborted)setColleges(v);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});
+    read<College[]>("/api/education/colleges"+(route.domain?"?domain="+route.domain:""),c.signal).then(v=>{if(c.signal.aborted)return;if(!Array.isArray(v))throw new Error("College directory returned an invalid response.");setColleges(v);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});
     return ()=>c.abort();
   },[refresh,route.domain,read]);
   const overviewQuery=params(false).toString();
@@ -345,6 +345,7 @@ export function EducationWorkspace() {
     read<Overview>(`/api/education/overview?${overviewQuery}`,c.signal)
       .then((view) => {
         if (!c.signal.aborted) {
+          if (!view || !Array.isArray(view.domains) || view.domains.some(d => !d || typeof d.code !== "string" || typeof d.status !== "string")) throw new Error("College overview returned an invalid domain list.");
           loadedOverviewQuery.current=overviewQuery;
           setOverview(view);
           setLoading(false);
@@ -793,7 +794,7 @@ export function EducationWorkspace() {
               )}
               <div className="edu-domain-grid">
                 {overview.domains.map((d, i) => {
-                  const Icon = icons[i];
+                  const Icon = icons[i] ?? BookOpenCheck;
                   return (
                     <article
                       className={`ws-card edu-domain-card edu-accent-${i}`}

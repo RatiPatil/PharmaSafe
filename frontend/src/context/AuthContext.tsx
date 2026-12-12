@@ -68,10 +68,16 @@ export const AuthProvider:React.FC<{children:ReactNode}>=({children})=>{
  };
  const logout=async():Promise<void>=>{
   cancelActive();const current=generation.current;setIsLoading(true);setIsInitialLoading(false);
-  try{const token=getCsrfToken();await fetchWithTimeout(getApiUrl('/api/auth/logout'),{method:'POST',credentials:'include',headers:{Accept:'application/json',...(token?{'X-XSRF-TOKEN':token}:{})}});}catch{/* Clear local session even if the service is unavailable. */}
-  finally{if(current===generation.current){setUser(null);setError(null);setIsConnectionError(false);setCsrfToken(null);setIsLoading(false);}}
+  try{
+   const token=getCsrfToken();
+   const response=await fetchWithTimeout(getApiUrl('/api/auth/logout'),{method:'POST',credentials:'include',headers:{Accept:'application/json',...(token?{'X-XSRF-TOKEN':token}:{})}});
+   if(!response.ok&&response.status!==401)throw new Error('Logout failed');
+   if(current===generation.current){setUser(null);setError(null);setIsConnectionError(false);setCsrfToken(null);}
+  }catch{
+   if(current===generation.current)setError('Sign-out could not be confirmed. Check your connection and try again.');
+  }finally{if(current===generation.current)setIsLoading(false);}
  };
  const clearError=()=>{setError(null);setIsConnectionError(false);};
- return <AuthContext.Provider value={{user,isAuthenticated:!!user,isLoading,isInitialLoading,error,isConnectionError,login,logout,clearError,retryAuth:restoreSession}}>{children}</AuthContext.Provider>;
+ return <AuthContext.Provider value={{user,isAuthenticated:!!user,isLoading,isInitialLoading,error,isConnectionError,login,logout,clearError,retryAuth:restoreSession}}>{user&&error?.startsWith("Sign-out")&&<div role="alert" className="session-alert">{error} <button disabled={isLoading} onClick={()=>void logout()}>Retry sign out</button></div>}{children}</AuthContext.Provider>;
 };
 export const useAuth=():AuthContextType=>{const context=useContext(AuthContext);if(!context)throw new Error('useAuth must be used within an AuthProvider');return context;};
