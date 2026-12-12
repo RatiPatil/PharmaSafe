@@ -162,7 +162,7 @@ public class AuthenticationService {
             };
             if(!matchesPortal){
                 auditService.logEvent("LOGIN_PORTAL_DENIED",normalizedUsername,clientIp,userAgent,"DENIED","Account does not match selected login flow");
-                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Use the login portal assigned to this account.");
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,college?"Use College Administration Login for this account.":java.util.Set.of("ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER").contains(user.getRole())?"Use Careers & placement login for this account.":"Use User Login for this account.");
             }
         }
         // A role portal restricts sign-in; it never grants the requested role.
