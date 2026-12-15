@@ -10,14 +10,23 @@ export async function frontendReady(base, release, fetcher = fetch) {
     if (!page.ok) return false;
     const html = await page.text();
     if (!assets.every(path => html.includes(`"${path}"`))) return false;
-    const checks = await Promise.allSettled(assets.map(async path => {
+    const workspaceAssets = release.workspaceAssets ?? assets;
+    if (!Array.isArray(workspaceAssets) || workspaceAssets.length > 200 ||
+        !workspaceAssets.every(path => typeof path === 'string' && /^\/assets\/[A-Za-z0-9_.-]+\.(?:js|css)$/.test(path))) return false;
+    const requiredAssets = [...new Set([...assets, ...workspaceAssets])];
+    // Bound parallelism so checking lazy modules does not flood the static host.
+    const checkAsset = async path => {
       const response = await fetcher(new URL(path, base).href, options());
       const type = response.headers.get('content-type') || '';
       const valid = response.ok && (path.endsWith('.css') ? /^text\/css\b/i.test(type) : /^(?:text|application)\/(?:javascript|ecmascript)\b/i.test(type));
       if (!valid) { await response.body?.cancel(); return false; }
       await response.arrayBuffer();
       return true;
-    }));
-    return checks.every(result => result.status === 'fulfilled' && result.value === true);
+    };
+    for (let i = 0; i < requiredAssets.length; i += 8) {
+      const checks = await Promise.allSettled(requiredAssets.slice(i,i+8).map(checkAsset));
+      if (!checks.every(result => result.status === 'fulfilled' && result.value === true)) return false;
+    }
+    return true;
   } catch { return false; }
 }

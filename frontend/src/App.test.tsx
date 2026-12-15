@@ -351,3 +351,21 @@ it('opens an employee invitation even when a department administrator is already
  vi.stubGlobal('fetch',vi.fn(async(url:string)=>({ok:true,json:async()=>url.includes('/api/auth/me')?{id:99,username:'signed-in-admin',role:'ROLE_ADMIN',enabled:true,locked:false,createdAt:new Date().toISOString()}:url.includes('/access-roles')?[{role:'ROLE_CASE_PROCESSOR',name:'Case Processor',fields:['training']}]:url.includes('/invitations/')?{teamCode:'CP-TL-001',name:'Intake Team',leadName:'Lead One',remainingSeats:4}:url.includes('/csrf')?{token:'synthetic-csrf'}:{selectionToken:'synthetic-role-selection'}})));
  render(<App/>);await screen.findByText('Intake Team · CP-TL-001');expect(screen.getByRole('heading',{name:'Case Processor registration'})).toBeVisible();expect(screen.queryByRole('navigation',{name:'Role access tabs'})).not.toBeInTheDocument();expect(screen.queryByTestId('admin-home')).not.toBeInTheDocument();
 });
+
+it('allows a signed-in placement student to switch to College Administration login',async()=>{
+ window.history.replaceState(null,'','/#/login/college-administration');
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.includes('/auth/me')?{ok:true,json:async()=>({id:9,username:'placement-student',role:'ROLE_PLACEMENT_STUDENT'})}:url.includes('/auth/logout')?{ok:true,json:async()=>({success:true})}:{ok:true,json:async()=>({token:'test'})}));
+ render(<App/>);
+ await screen.findByRole('heading',{name:'Switch account'});
+ fireEvent.click(screen.getByRole('button',{name:'Sign out and continue'}));
+ await screen.findByRole('heading',{name:'College Administration Login'});
+ expect(screen.getByLabelText(/Username/i)).toBeEnabled();
+});
+
+it('keeps the public homepage reachable during an authenticated session',async()=>{
+ window.history.replaceState(null,'','/#/home');
+ vi.stubGlobal('fetch',vi.fn(async(url:string)=>url.includes('/auth/me')?{ok:true,json:async()=>({id:9,username:'college-admin',role:'ROLE_COLLEGE_ADMIN'})}:{ok:true,json:async()=>({token:'test'})}));
+ render(<App/>);
+ await screen.findByRole('heading',{name:/Safer decisions/});
+ expect(screen.getByRole('navigation',{name:'Public site'})).toBeInTheDocument();
+});

@@ -128,4 +128,5 @@ module.exports=async function({browser,origin,admin,password,qaDirectory}){
  await admin.getByRole('link',{name:'Main Super Admin workspace',exact:false}).click();await admin.getByTestId('admin-home').waitFor();
  for(const c of contexts)if(browser.contexts().includes(c))await c.close();if(errors.length)throw Error('College browser errors: '+errors.join('; '));
  console.log('PASS college workflow: unchanged Main Super Admin, real college/admin creation, common role login, seven shared domains, unique college-based Student IDs, domain approval, student directory, assigned work, structured evidence, private PDF upload/download, returned-work correction, completion feedback, persisted report PDF, college/domain/student tampering denial and responsive layouts');
+ return {studentCode:one};
 };

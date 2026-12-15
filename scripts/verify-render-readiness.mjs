@@ -9,3 +9,5 @@ assert.equal(await frontendReady(base,release,async()=>new Response('<script src
 assert.equal(await frontendReady(base,release,async url=>url===base+'/'?new Response(html):new Response('<html>Fallback page</html>',{headers:{'content-type':'text/html'}})),false,'Missing JavaScript rewritten to HTML must not pass');
 assert.equal(await frontendReady(base,{entry:'https://other.test/app.js',initialAssets:['https://other.test/app.js']},valid),false,'Only same-origin asset paths may be verified');
 console.log('PASS frontend deployment readiness: matching HTML assets, valid JS/CSS, stale HTML rejection and HTML asset-fallback rejection');
+const withWorkspace={...release,workspaceAssets:['/assets/education.js']};
+assert.equal(await frontendReady(base,withWorkspace,async url=>url.endsWith('/education.js')?new Response('<html>Fallback page</html>',{headers:{'content-type':'text/html'}}):valid(url)),false,'Missing lazy workspace must block deployment verification');
