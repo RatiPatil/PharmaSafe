@@ -26,6 +26,7 @@ export type College = {
   active: boolean;
   rowVersion: number;
   students?: number;
+  address?: string; contactName?: string; contactEmail?: string; contactPhone?: string; website?: string; affiliation?: string;
 };
 export type Catalog = { colleges: College[]; domains: Domain[] };
 export type Card = {

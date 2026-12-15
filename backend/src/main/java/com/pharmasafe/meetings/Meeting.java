@@ -4,6 +4,7 @@ import com.pharmasafe.education.EduCollege;
 import com.pharmasafe.entity.User;
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.*;
 
 @Entity
 @Table(name = "meetings")
@@ -58,6 +59,14 @@ public class Meeting {
 
   @Column(name = "provider", nullable = false, length = 16)
   public String provider;
+
+  @Column(name = "external_url", length = 1000)
+  public String externalUrl;
+
+  @ElementCollection
+  @CollectionTable(name = "meeting_target_colleges", joinColumns = @JoinColumn(name = "meeting_id"))
+  @Column(name = "college_id")
+  public Set<Long> targetCollegeIds = new HashSet<>();
 
   @Column(name = "room_id", nullable = false, length = 64)
   public String roomId;

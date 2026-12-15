@@ -21,13 +21,15 @@ public class MeetingService {
   private final EducationAccess access;
   private final EducationDomains domains;
   private final MeetingVideo video;
+  private final MeetingMessageDelivery delivery;
 
   public MeetingService(
-      UserRepository users, EducationAccess access, EducationDomains domains, MeetingVideo video) {
+      UserRepository users, EducationAccess access, EducationDomains domains, MeetingVideo video,MeetingMessageDelivery delivery) {
     this.users = users;
     this.access = access;
     this.domains = domains;
     this.video = video;
+    this.delivery=delivery;
   }
 
   public record Input(
@@ -39,7 +41,9 @@ public class MeetingService {
       @NotNull Instant endsAt,
       @NotBlank @Size(max = 64) String timeZone,
       @NotNull @Pattern(regexp = "INSTANT|SCHEDULED") String meetingType,
-      @NotNull @Pattern(regexp = "JAAS") String provider,
+      @NotNull @Pattern(regexp = "JAAS|EXTERNAL") String provider,
+      @Size(max=1000) String externalUrl,
+      @Size(max=100) Set<@Positive Long> collegeIds,
       @Positive Long collegeId,
       @Size(max = 32) String domain,
       @NotNull @Size(max = 500) Set<@Positive Long> participantIds,
@@ -56,7 +60,7 @@ public class MeetingService {
       @Size(max = 2000) String instructions,
       @NotNull Instant startsAt,
       @NotNull Instant endsAt,
-      @NotBlank @Size(max = 64) String timeZone) {}
+      @NotBlank @Size(max = 64) String timeZone, @Size(max=1000) String externalUrl) {}
 
   public record Revision(
       @PositiveOrZero long rowVersion, @NotBlank @Size(max = 2000) String reason) {}
@@ -134,19 +138,21 @@ public class MeetingService {
   private List<User> eligible(Actor a, Long college, String domain, String audience) {
     manager(a);
     scope(a, college, domain);
+    if(a.college!=null)college=a.college;
     String role = a.user.getRole();
     if (role.equals("ROLE_COLLEGE_ADMIN") && !audience.equals("STUDENTS")
         || role.equals("ROLE_DOMAIN_ADMIN") && !audience.equals("COLLEGE_ADMINS")
-        || root(a) && !Set.of("COLLEGE_ADMINS", "DOMAIN_ADMINS", "COMBINED").contains(audience))
+        || root(a) && !Set.of("STUDENTS", "COLLEGE_ADMINS", "DOMAIN_ADMINS", "COMBINED").contains(audience))
       throw new AccessDeniedException("Audience is not permitted for your role");
     List<User> result = new ArrayList<>();
-    if (role.equals("ROLE_COLLEGE_ADMIN")) {
+    if (audience.equals("STUDENTS")) {
       String q =
-          "select s.user from EduStudent s where s.college.id=:c and exists(select d.id from"
+          "select s.user from EduStudent s where s.college.active=true"+(college==null?"":" and s.college.id=:c")+" and exists(select d.id from"
               + " EduMembership d where d.student.id=s.id and d.status='APPROVED'"
               + (domain == null ? "" : " and d.domain=:d")
               + ")";
-      var query = em.createQuery(q, User.class).setParameter("c", a.college);
+      var query = em.createQuery(q, User.class);
+      if(college!=null)query.setParameter("c",college);
       if (domain != null) query.setParameter("d", domain);
       result.addAll(query.getResultList());
     } else {
@@ -182,14 +188,37 @@ public class MeetingService {
         .toList();
   }
 
+  private List<User> eligibleColleges(Actor a,Long college,Set<Long> collegeIds,String domain,String audience){
+    if(collegeIds==null||collegeIds.isEmpty())return eligible(a,college,domain,audience);
+    if(college!=null||collegeIds.size()>100)throw new IllegalArgumentException("Choose a valid college selection");
+    var result=new LinkedHashMap<Long,User>();
+    for(Long id:collegeIds){
+      if(id==null||id<=0)throw new IllegalArgumentException("Invalid college");
+      for(User u:eligible(a,id,domain,audience))result.put(u.getId(),u);
+    }
+    return result.values().stream().sorted(Comparator.comparing(User::getId)).toList();
+  }
+
+  private String externalLink(String input){
+    try{
+      var uri=java.net.URI.create(Objects.requireNonNullElse(input,"").trim());
+      if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.toString().length()>1000)throw new IllegalArgumentException();
+      return uri.toString();
+    }catch(IllegalArgumentException e){throw new IllegalArgumentException("Enter a valid HTTPS meeting link");}
+  }
+
   public Map<String, Object> options(
       String name, Long college, String domain, String audience, String search, int page) {
+    return options(name,college,domain,audience,search,page,null);
+  }
+
+  public Map<String,Object> options(String name,Long college,String domain,String audience,String search,int page,Set<Long> collegeIds){
     var a = actor(name);
     manager(a);
     if (page < 0 || page > 100000 || search.length() > 100)
       throw new IllegalArgumentException("Invalid participant search");
     if (domain == null) domain = a.domain;
-    var all = eligible(a, college, domain, audience);
+    var all = eligibleColleges(a,college,collegeIds,domain,audience);
     String term = search.trim().toLowerCase(Locale.ROOT);
     var filtered =
         all.stream()
@@ -268,7 +297,7 @@ public class MeetingService {
       if (q.getSingleResult() == 0)
         throw new AccessDeniedException("Approved student domain access is required");
     }
-    if (a.domain != null && !a.domain.equals(m.domain))
+    if (a.domain != null && m.domain!=null && !a.domain.equals(m.domain))
       throw new AccessDeniedException("Meeting is outside your domain");
     if (!root(a) && !manage(a, m) && participant(m, a.user) == null)
       throw new AccessDeniedException("You are not invited to this meeting");
@@ -397,7 +426,7 @@ public class MeetingService {
     Instant start = d.meetingType.equals("INSTANT") ? Instant.now() : d.startsAt;
     times(start, d.endsAt, d.timeZone, true);
     Long college = a.college != null ? a.college : d.collegeId;
-    var choices = eligible(a, college, d.domain, d.audience);
+    var choices = eligibleColleges(a,d.collegeId,d.collegeIds,d.domain,d.audience);
     if (choices.size() > 500 && d.selectAll)
       throw new IllegalArgumentException("Select at most 500 participants per meeting");
     var ids = choices.stream().map(User::getId).collect(java.util.stream.Collectors.toSet());
@@ -426,9 +455,11 @@ public class MeetingService {
     m.timeZone = d.timeZone;
     m.meetingType = d.meetingType;
     m.provider = d.provider;
+    if("EXTERNAL".equals(d.provider))m.externalUrl=externalLink(d.externalUrl);
+    if(d.collegeIds!=null)m.targetCollegeIds.addAll(d.collegeIds);
     m.roomId = "ps" + UUID.randomUUID().toString().replace("-", "");
     m.status = "SCHEDULED";
-    m.hostApproval = d.hostApproval;
+    m.hostApproval = d.hostApproval && !"EXTERNAL".equals(d.provider);
     m.createdAt = Instant.now();
     m.updatedAt = m.createdAt;
     em.persist(m);
@@ -471,6 +502,7 @@ public class MeetingService {
     m.startsAt = d.startsAt;
     m.endsAt = d.endsAt;
     m.timeZone = d.timeZone;
+    if("EXTERNAL".equals(m.provider))m.externalUrl=externalLink(d.externalUrl);
     m.updatedAt = Instant.now();
     event(m, a.user, "RESCHEDULED", old + " → " + m.startsAt + " – " + m.endsAt);
     notify(m, "RESCHEDULED");
@@ -484,7 +516,7 @@ public class MeetingService {
     editing(a, m, d.rowVersion);
     String state = state(m);
     if (action.equals("start")) {
-      if (!video.ready())
+      if (m.externalUrl==null&&!video.ready())
         throw new ResponseStatusException(
             HttpStatus.SERVICE_UNAVAILABLE,
             "Configure private JaaS video before starting a meeting");
@@ -526,6 +558,8 @@ public class MeetingService {
     out.put("timeZone", m.timeZone);
     out.put("meetingType", m.meetingType);
     out.put("provider", m.provider);
+    out.put("externalUrl",m.externalUrl);
+    out.put("collegeIds",m.targetCollegeIds);
     out.put("status", state(m));
     out.put("createdAt", m.createdAt);
     out.put("updatedAt", m.updatedAt);
@@ -538,7 +572,7 @@ public class MeetingService {
                 "select count(p) from MeetingParticipant p where p.meeting.id=:m", Long.class)
             .setParameter("m", m.id)
             .getSingleResult());
-    out.put("videoConfigured", video.ready());
+    out.put("videoConfigured", m.externalUrl!=null||video.ready());
     out.put("myMeeting", m.organizer.getId().equals(a.user.getId()));
     return out;
   }
@@ -575,7 +609,7 @@ public class MeetingService {
     Map<String, Object> params = new HashMap<>();
     if (!root(a)) params.put("u", a.user.getId());
     if (a.domain != null) {
-      where += " and m.domain=:domain";
+      where += " and (m.domain is null or m.domain=:domain)";
       params.put("domain", a.domain);
     }
     if (a.college != null) {
@@ -716,6 +750,7 @@ public class MeetingService {
       p.admission = "WAITING";
       return Map.of("waiting", true, "message", "Waiting for host approval");
     }
+    if(m.externalUrl!=null)return Map.of("waiting",false,"externalUrl",m.externalUrl);
     var result = new LinkedHashMap<>(video.ticket(m, a.user, host));
     result.put("waiting", false);
     return result;
@@ -753,13 +788,14 @@ public class MeetingService {
   public Map<String, Object> presence(String name, Long id, String action, String session) {
     var a = actor(name);
     var m = allowed(a, id, true);
+    if(m.externalUrl!=null)throw new IllegalArgumentException("External meeting attendance is managed by the meeting provider");
     var now = Instant.now();
     boolean host = manage(a, m);
     var p = participant(m, a.user);
     if (action.equals("joined")) {
       if (!state(m).equals("ONGOING") || !host && m.hostApproval && !p.admission.equals("APPROVED"))
         throw new AccessDeniedException("Join the authorized active meeting first");
-      if (!video.ready())
+      if (m.externalUrl==null&&!video.ready())
         throw new ResponseStatusException(
             HttpStatus.SERVICE_UNAVAILABLE, "Video is not configured");
       var old =
@@ -900,6 +936,7 @@ public class MeetingService {
               v.put("id", n.id);
               v.put("meetingId", n.meeting.id);
               v.put("title", n.meeting.title);
+              v.put("externalUrl",Set.of("SCHEDULED","ONGOING").contains(state(n.meeting))?n.meeting.externalUrl:null);
               v.put("kind", n.kind);
               v.put("createdAt", n.createdAt);
               v.put("startsAt", n.meeting.startsAt);
@@ -907,6 +944,35 @@ public class MeetingService {
               return v;
             })
         .toList();
+  }
+
+  public record MessageInput(@NotNull @Positive Long participantId,@NotBlank @Pattern(regexp="EMAIL|SMS|WHATSAPP") String channel,@Size(max=500) String message){}
+  @Transactional
+  public Map<String,Object> sendMessage(String name,Long meetingId,MessageInput input){
+    var a=actor(name);var m=allowed(a,meetingId,false);
+    if(!manage(a,m))throw new AccessDeniedException("Only the meeting organizer or Super Admin may send invitations");
+    if(!Set.of("SCHEDULED","ONGOING").contains(state(m)))throw new IllegalArgumentException("Meeting is no longer active");
+    var user=find(User.class,input.participantId,false);
+    if(participant(m,user)==null||!user.isEnabled()||!user.isApproved()||user.isLocked()||!access.enabled(user))throw new AccessDeniedException("Recipient is outside the active invitation scope");
+    // Recheck current college/domain access before sending a private link.
+    visible(actor(user.getUsername()),m);
+    if(!delivery.configured(input.channel))throw new IllegalStateException("The selected communication provider is not configured");
+    String address=input.channel.equals("EMAIL")?user.getEmail():user.getMobileNumber();
+    if(!input.channel.equals("EMAIL")&&(address==null||address.isBlank())){
+      var phones=em.createQuery("select p.phone from EduStudentCareerProfile p, EduStudent s where p.studentId=s.id and s.user.id=:u",String.class).setParameter("u",user.getId()).getResultList();
+      if(!phones.isEmpty())address=phones.get(0);
+    }
+    String message="PharmaSafe meeting: "+m.title+"\nStart: "+m.startsAt+" ("+m.timeZone+")"
+      +(m.externalUrl==null?"":"\nMeeting link: "+m.externalUrl)+"\n"+Objects.requireNonNullElse(input.message,"").trim();
+    try{
+      delivery.send(input.channel,address,"PharmaSafe meeting invitation",message);
+      event(m,a.user,"MESSAGE_ACCEPTED",input.channel+" participant "+user.getId());
+      return Map.of("status","ACCEPTED","participantId",user.getId());
+    }catch(Exception e){
+      if(e instanceof InterruptedException)Thread.currentThread().interrupt();
+      event(m,a.user,"MESSAGE_FAILED",input.channel+" participant "+user.getId());
+      return Map.of("status","FAILED","participantId",user.getId(),"message","Delivery could not be confirmed. Verify the contact details and provider.");
+    }
   }
 
   @Transactional

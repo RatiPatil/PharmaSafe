@@ -1,3 +1,4 @@
+import {MeetingMessages} from "./MeetingMessages";
 import { AccountMenu } from "../components/WorkspaceChrome";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -35,6 +36,8 @@ type Meeting = {
   timeZone: string;
   meetingType: string;
   provider: string;
+  externalUrl?: string | null;
+  collegeIds?: number[];
   status: string;
   rowVersion: number;
   canManage: boolean;
@@ -70,6 +73,7 @@ type Listing = {
   videoConfigured: boolean;
 };
 type Notice = {
+  externalUrl?: string | null;
   id: number;
   meetingId: number;
   title: string;
@@ -371,6 +375,7 @@ export function MeetingWorkspace() {
                     <strong>{n.title}</strong>
                     <p>
                       {label(n.kind)} · {time(n.startsAt)}
+                      {n.externalUrl&&<a href={n.externalUrl} target="_blank" rel="noopener noreferrer"> · Meeting link</a>}
                     </p>
                   </div>
                   <button
@@ -430,7 +435,7 @@ export function MeetingWorkspace() {
               }}
             />
           </>
-        ) : live && id ? (
+        ) : live && id && detail?.externalUrl ? (<section className="mt-card"><h2>{detail.title}</h2>{["SCHEDULED","ONGOING"].includes(detail.status)&&<a className="mt-primary" href={detail.externalUrl} target="_blank" rel="noopener noreferrer">Open meeting link</a>}<button onClick={()=>go("/"+id)}>Back to meeting details</button></section>) : live && id ? (
           <VideoRoom
             id={id}
             meeting={detail}
@@ -508,7 +513,8 @@ export function MeetingWorkspace() {
                       </>
                     )}
                     <div className="mt-actions">
-                      {["SCHEDULED", "ONGOING"].includes(detail.status) && (
+                      {detail.externalUrl&&["SCHEDULED","ONGOING"].includes(detail.status)&&<a className="mt-primary" href={detail.externalUrl} target="_blank" rel="noopener noreferrer">Open meeting link</a>}
+                      {!detail.externalUrl&&["SCHEDULED", "ONGOING"].includes(detail.status) && (
                         <button
                           className="mt-primary"
                           disabled={!detail.videoConfigured}
@@ -571,6 +577,7 @@ export function MeetingWorkspace() {
                       </p>
                     )}
                   </section>
+                  {detail.canManage&&["SCHEDULED","ONGOING"].includes(detail.status)&&<MeetingMessages key={detail.id} meetingId={detail.id} title={detail.title} externalUrl={detail.externalUrl} participants={detail.participants??[]}/>}
                   <section className="mt-card">
                     <h2>
                       {detail.canManage
@@ -1008,6 +1015,8 @@ function MeetingForm({
       meeting ? localValue(meeting.endsAt, meeting.timeZone) : "",
     ),
     [college, setCollege] = useState(""),
+    [multipleColleges, setMultipleColleges] = useState<number[]>([]),
+    [externalUrl, setExternalUrl] = useState(meeting?.externalUrl || ""),
     [domain, setDomain] = useState(""),
     [audience, setAudience] = useState(
       collegeOnly ? "STUDENTS" : domainOnly ? "COLLEGE_ADMINS" : "COMBINED",
@@ -1018,7 +1027,6 @@ function MeetingForm({
     [optionPage, setOptionPage] = useState(0),
     [selected, setSelected] = useState<Set<number>>(new Set()),
     [all, setAll] = useState(false),
-    [approval, setApproval] = useState(false),
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false),
     [loading, setLoading] = useState(false),
@@ -1034,7 +1042,8 @@ function MeetingForm({
         search,
         page: String(optionPage),
       });
-      if (college) q.set("collegeId", college);
+      if (college === "multiple") multipleColleges.forEach(id=>q.append("collegeIds",String(id)));
+      else if (college) q.set("collegeId", college);
       if (domain) q.set("domain", domain);
       apiRequest<Options>(
         "/api/meetings/options?" + q,
@@ -1064,12 +1073,11 @@ function MeetingForm({
       clearTimeout(t);
       c.abort();
     };
-  }, [college, domain, audience, search, optionPage, meeting, attempt]);
+  }, [college, multipleColleges, domain, audience, search, optionPage, meeting, attempt]);
   const reset = () => {
     setSelected(new Set());
     setAll(false);
     setChoices([]);
-    setOptions(null);
     setOptionPage(0);
     setSearch("");
     setError("");
@@ -1087,12 +1095,18 @@ function MeetingForm({
         throw Error("End time must be after start time");
       if (!meeting && !all && !selected.size)
         throw Error("Select at least one participant");
+      if (!meeting || meeting.provider==="EXTERNAL") {
+        const link=new URL(externalUrl.trim());
+        if(link.protocol!=="https:"||link.username||link.password)throw Error("Enter a valid HTTPS meeting link");
+      }
+      if(college==="multiple"&&!multipleColleges.length)throw Error("Select at least one college");
       setSaving(true);
       const shared = {
         title: title.trim(),
         description: description.trim(),
         agenda: agenda.trim(),
         instructions: instructions.trim(),
+        externalUrl: externalUrl.trim() || null,
         startsAt,
         endsAt,
         timeZone: zone,
@@ -1102,13 +1116,14 @@ function MeetingForm({
         : {
             ...shared,
             meetingType: type,
-            provider: "JAAS",
-            collegeId: college ? Number(college) : null,
+            provider: "EXTERNAL",
+            collegeId: college && college!=="multiple" ? Number(college) : null,
+            collegeIds: college==="multiple"?multipleColleges:[],
             domain: domain || null,
             participantIds: [...selected],
             selectAll: all,
             audience,
-            hostApproval: approval,
+            hostApproval: false,
             requestId: request.current,
           };
       const m = await apiRequest<Meeting>(
@@ -1218,6 +1233,11 @@ function MeetingForm({
               onChange={(e) => setEnd(e.target.value)}
             />
           </label>
+          {(!meeting||meeting.provider==="EXTERNAL")&&<label className="mt-wide">
+            External meeting URL
+            <input aria-label="External meeting URL" required type="url" maxLength={1000} value={externalUrl} onChange={e=>setExternalUrl(e.target.value)} placeholder="https://meet.google.com/…"/>
+            <small>Use an HTTPS link from Google Meet, Zoom, Teams or another provider.</small>
+          </label>}
           <label className="mt-wide">
             Optional joining instructions
             <textarea
@@ -1253,6 +1273,7 @@ function MeetingForm({
                           Domain administrators
                         </option>
                       )}
+                      {!domainOnly&&<option value="STUDENTS">Students</option>}
                       <option value="COLLEGE_ADMINS">
                         College administrators
                       </option>
@@ -1268,6 +1289,7 @@ function MeetingForm({
                       }}
                     >
                       <option value="">All authorized colleges</option>
+                      <option value="multiple">Multiple selected colleges</option>
                       {options?.colleges.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -1275,6 +1297,7 @@ function MeetingForm({
                       ))}
                     </select>
                   </label>
+                  {college==="multiple"&&<fieldset className="mt-wide"><legend>Select colleges</legend>{options?.colleges.map(c=><label key={c.id}><input type="checkbox" checked={multipleColleges.includes(c.id)} onChange={e=>{reset();setMultipleColleges(old=>e.target.checked?[...old,c.id]:old.filter(id=>id!==c.id))}}/>{c.name}</label>)}</fieldset>}
                 </>
               )}
               <label>
@@ -1364,14 +1387,7 @@ function MeetingForm({
               selected. Maximum 500. Scheduling conflicts are checked before
               saving.
             </p>
-            <label className="mt-check">
-              <input
-                type="checkbox"
-                checked={approval}
-                onChange={(e) => setApproval(e.target.checked)}
-              />
-              Require host approval before participants receive access to video
-            </label>
+            <p>Admission to external calls is controlled by the meeting provider.</p>
           </fieldset>
         )}
         <p className="mt-provider-note">

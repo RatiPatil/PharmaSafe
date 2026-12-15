@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "../config/api";
 import { AccessDialog } from "../workspaces/AccessDialog";
 import type { Admin, College, Domain } from "./types";
-const newCollege = () => ({ code: "", collegeName: "" });
+const newCollege = () => ({ code: "", collegeName: "", address:"",contactName:"",contactEmail:"",contactPhone:"",website:"",affiliation:"" });
 const newAdmin = () => ({
   kind: "COLLEGE_ADMIN",
   collegeId: "",
@@ -135,6 +135,7 @@ export function CollegeManagement({
               }
             />
           </label>
+          {([["address","Full address"],["contactName","College contact name"],["contactEmail","Official contact email"],["contactPhone","Contact mobile number"],["website","HTTPS website"],["affiliation","University / affiliation"]] as const).map(([key,label])=><label key={key}>{label}<input type={key==="contactEmail"?"email":key==="website"?"url":key==="contactPhone"?"tel":"text"} maxLength={key==="address"?1000:key==="website"?500:key==="affiliation"?300:key==="contactEmail"?254:key==="contactPhone"?40:180} value={college[key]} onChange={e=>setCollege(v=>({...v,[key]:e.target.value}))}/></label>)}
           <button className="ws-primary" disabled={busy}>
             Create college
           </button>
@@ -152,7 +153,7 @@ export function CollegeManagement({
             <tbody>
               {colleges.map((c) => (
                 <tr key={c.id}>
-                  <td>{c.name}</td>
+                  <td><strong>{c.name}</strong>{c.address&&<p>{c.address}</p>}{c.affiliation&&<small>{c.affiliation}</small>}{c.contactName&&<p>{c.contactName} · {c.contactEmail} · {c.contactPhone}</p>}{c.website&&<small>{c.website}</small>}</td>
                   <td>{c.code}</td>
                   <td>{c.active ? "Active" : "Inactive"}</td>
                   <td>

@@ -50,6 +50,20 @@ class PlacementPostgresIntegrationTest {
     db.update("INSERT INTO placement_recruiters(user_id,company_id,appointed_by) VALUES(?,?,?),(?,?,?)",recruiter,company,admin,otherRecruiter,otherCompany,admin);
     long localAdmin=user("placement-test-college-admin","ROLE_COLLEGE_ADMIN");
     db.update("INSERT INTO edu_college_admins(user_id,college_id,active,assigned_at) VALUES(?,?,TRUE,CURRENT_TIMESTAMP)",localAdmin,ca);
+    var registryAccess=mock(com.pharmasafe.education.EducationAccess.class);when(registryAccess.enabled(any(User.class))).thenReturn(true);
+    var registry=new CompanyRegistryController(base,db,users,registryAccess);
+    var rootAuth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("placement-test-root",null);
+    var collegeAuth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("placement-test-college-admin",null);
+    var studentAuth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("placement-test-student",null);
+    var registration=new CompanyRegistryController.Input("Registered company","Pune","HR Contact","hr@example.test","+919876543210","https://example.test","Company profile","Recruitment requirements","Eligibility","Hiring details",Set.of(ca),Set.of("ROLE_PV_ANALYST"));
+    long registered=transaction(()->registry.create(rootAuth,registration).get("id"));
+    assertEquals(1,registry.list(collegeAuth).size());
+    assertEquals("HR Contact",registry.list(collegeAuth).get(0).get("hr_name"));
+    assertThrows(AccessDeniedException.class,()->registry.list(studentAuth));
+    assertThrows(AccessDeniedException.class,()->registry.create(collegeAuth,registration));
+    try(var pdf=org.apache.pdfbox.Loader.loadPDF(registry.pdf(rootAuth,new CompanyRegistryController.Export(Set.of(registered),false)).getBody())){
+      assertTrue(new org.apache.pdfbox.text.PDFTextStripper().getText(pdf).contains("Registered company"));
+    }
     long studentId=id("SELECT id FROM edu_students WHERE user_id=?",su),otherId=id("SELECT id FROM edu_students WHERE user_id=?",otherSu);
     long extraUser=user("placement-test-extra-student","ROLE_STUDENT"),extraId=student(extraUser,ca,"LIFE-A-0002","c".repeat(64));
     var credentials=new PlacementCredentials(db,users,new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(),mock(com.pharmasafe.service.AccessRateLimiter.class),base);
@@ -76,6 +90,8 @@ class PlacementPostgresIntegrationTest {
     assertThrows(AccessDeniedException.class,()->transaction(()->base.apply("placement-test-other-student",job,new PlacementService.ApplyInput(true,false,""))));
     long app=transaction(()->base.apply("placement-test-student",job,new PlacementService.ApplyInput(true,true,"Synthetic application")));
     assertThrows(AccessDeniedException.class,()->transaction(()->workflow.stage("placement-test-other-recruiter",app,new PlacementWorkflowService.Stage("SCREENING","Unauthorized"))));
+    long adminDrive=transaction(()->workflow.createDrive("placement-test-root",new PlacementWorkflowService.Drive(job,"Admin campus event","CAMPUS",tomorrow,later,"Campus","Instructions",Set.of(ca))));
+    assertTrue(adminDrive>0);
     long drive=transaction(()->workflow.createDrive("placement-test-recruiter",new PlacementWorkflowService.Drive(job,"Campus event","CAMPUS",tomorrow,later,"Campus","Instructions",Set.of(ca))));
     assertThrows(AccessDeniedException.class,()->write(()->workflow.decideDrive("placement-test-other-tpo",drive,new PlacementWorkflowService.Decision("CONFIRMED"))));
     write(()->workflow.decideDrive("placement-test-tpo",drive,new PlacementWorkflowService.Decision("CONFIRMED")));

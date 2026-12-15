@@ -35,8 +35,9 @@ public class MeetingController {
       @RequestParam(required = false) String domain,
       @RequestParam String audience,
       @RequestParam(defaultValue = "") String search,
-      @RequestParam(defaultValue = "0") int page) {
-    return service.options(a.getName(), collegeId, domain, audience, search, page);
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required=false) java.util.Set<Long> collegeIds) {
+    return service.options(a.getName(), collegeId, domain, audience, search, page,collegeIds);
   }
 
   @PostMapping
@@ -94,6 +95,11 @@ public class MeetingController {
   @GetMapping("/{id}/attendance")
   public List<Map<String, Object>> attendance(Authentication a, @PathVariable Long id) {
     return service.attendance(a.getName(), id);
+  }
+
+  @PostMapping("/{id}/messages")
+  public Map<String,Object> sendMessage(Authentication a,@PathVariable Long id,@Valid @RequestBody MeetingService.MessageInput input){
+    return service.sendMessage(a.getName(),id,input);
   }
 
   @GetMapping("/notifications")

@@ -263,6 +263,7 @@ class EducationWorkflowTest {
             "meeting_events",
             "meeting_attendance",
             "meeting_participants",
+            "meeting_target_colleges",
             "meetings",
             "edu_management_changes",
             "edu_preferences",
@@ -1655,6 +1656,28 @@ class EducationWorkflowTest {
             + " AND domain='ROLE_CASE_PROCESSOR'");
     read("meeting.student.0", "/api/meetings/" + id, 403);
     assertEquals(0, read("meeting.student.0", "/api/meetings", 200).path("totalElements").asInt());
+  }
+
+  @Test
+  void superAdminExternalMeetingInvitesOnlySelectedStudentsAcrossColleges() throws Exception {
+    register("external.student.one",college,Set.of());
+    register("external.student.two",otherCollege,Set.of());
+    register("external.student.excluded",college,Set.of());
+    approve("college.alpha","external.student.one","ROLE_CASE_PROCESSOR");
+    approve("college.beta","external.student.two","ROLE_CASE_PROCESSOR");
+    approve("college.alpha","external.student.excluded","ROLE_CASE_PROCESSOR");
+    var ids=Set.of(users.findByUsername("external.student.one").orElseThrow().getId(),users.findByUsername("external.student.two").orElseThrow().getId());
+    var input=meetingInput("STUDENTS",ids,false,24);
+    input.put("provider","EXTERNAL");input.put("collegeIds",Set.of(college,otherCollege));input.put("externalUrl","https://meet.google.com/synthetic-meeting");
+    var meeting=send(admin,"/api/meetings",input,201);
+    long id=meeting.path("id").asLong();
+    assertEquals(2,meeting.path("participantCount").asInt());
+    assertEquals("https://meet.google.com/synthetic-meeting",read("external.student.one","/api/meetings/"+id,200).path("externalUrl").asText());
+    assertEquals("https://meet.google.com/synthetic-meeting",read("external.student.two","/api/meetings/notifications",200).get(0).path("externalUrl").asText());
+    read("external.student.excluded","/api/meetings/"+id,403);
+    send("external.student.one","/api/meetings/"+id+"/messages",Map.of("participantId",ids.iterator().next(),"channel","EMAIL","message","Invalid"),403);
+    var bad=meetingInput("STUDENTS",ids,false,48);bad.put("provider","EXTERNAL");bad.put("externalUrl","javascript:alert(1)");
+    send(admin,"/api/meetings",bad,400);
   }
 
   @Test

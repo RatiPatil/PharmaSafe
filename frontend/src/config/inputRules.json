@@ -1480,7 +1480,8 @@
     },
     "meeting.provider": {
       "enum": [
-        "JAAS"
+        "JAAS",
+        "EXTERNAL"
       ]
     },
     "meeting.audience": {

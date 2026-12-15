@@ -50,7 +50,10 @@ public class EducationService {
 
   public record CollegeInput(
       @NotBlank @Pattern(regexp = "[A-Z0-9][A-Z0-9-]{2,15}") String code,
-      @NotBlank @Size(max = 180) String collegeName) {}
+      @NotBlank @Size(max = 180) String collegeName,
+      @Size(max=1000) String address,@Size(max=180) String contactName,
+      @Email @Size(max=254) String contactEmail,@Size(max=40) String contactPhone,
+      @Size(max=500) String website,@Size(max=300) String affiliation) {}
 
   public record CollegeState(
       @NotNull @PositiveOrZero Long expectedVersion,
@@ -435,6 +438,7 @@ public class EducationService {
         .map(
             c -> {
               var v = new LinkedHashMap<>(collegeView(c));
+              if(!student(a)){v.put("address",c.address);v.put("contactName",c.contactName);v.put("contactEmail",c.contactEmail);v.put("contactPhone",c.contactPhone);v.put("website",c.website);v.put("affiliation",c.affiliation);}
               v.put(
                   "students",
                   count(
@@ -460,6 +464,8 @@ public class EducationService {
     var c = new EduCollege();
     c.code = d.code;
     c.name = d.collegeName.trim();
+    if(d.website!=null&&!d.website.isBlank()&&!d.website.matches("https://[^\\s]+"))throw new IllegalArgumentException("Use an HTTPS website");
+    c.address=d.address;c.contactName=d.contactName;c.contactEmail=d.contactEmail;c.contactPhone=d.contactPhone;c.website=d.website;c.affiliation=d.affiliation;
     c.active = true;
     c.createdAt = Instant.now();
     save(c);
@@ -1804,7 +1810,7 @@ public class EducationService {
 
   public record StudentEdit(
       @NotNull @PositiveOrZero Long expectedVersion,
-      @NotBlank String domain,
+      @Size(max=32) String domain,
       @NotBlank @Size(max = 128) String fullName,
       @NotBlank @Email @Size(max = 128) String email,
       boolean active,
@@ -2063,7 +2069,8 @@ public class EducationService {
   public Map<String, Object> editStudent(String name, Long id, StudentEdit d) {
     var a = actor(name);
     manager(a);
-    domain(a, d.domain);
+    if(d.domain!=null&&!d.domain.isBlank())domain(a,d.domain);
+    else if(!root(a))throw new AccessDeniedException("Select your authorized domain");
     var s = find(EduStudent.class, id, true);
     college(a, s.college.id);
     version(s.rowVersion, d.expectedVersion);

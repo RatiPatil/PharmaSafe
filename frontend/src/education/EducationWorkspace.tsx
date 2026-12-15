@@ -1,3 +1,5 @@
+import {CompanyRegistry} from "./CompanyRegistry";
+import {GlobalStudentDirectory} from "./GlobalStudentDirectory";
 import { PlacementCredentialIssuer } from "../placement/PlacementCredentialIssuer";
 import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { CareerCompletion, type CareerProfile } from "./StudentCareerProfile";
@@ -92,7 +94,7 @@ function location() {
     domain: match?.[1] || "",
     section:
       match?.[2] ||
-      (hash === "#/education/placement-credentials" ? "placement-credentials" : hash === "#/education/profile" ? "profile" : hash === "#/education/colleges"
+      (hash === "#/education/recruitment-companies" ? "recruitment-companies" : hash === "#/education/all-students" ? "all-students" : hash === "#/education/placement-credentials" ? "placement-credentials" : hash === "#/education/profile" ? "profile" : hash === "#/education/colleges"
         ? "colleges"
         : hash === "#/education/reports"
           ? "reports"
@@ -227,7 +229,7 @@ export function EducationWorkspace() {
     window.location.hash =
       section === "home"
         ? "/education"
-        : section === "profile" && student && !code ? "/education/profile" : ["colleges", "reports", "placement-credentials"].includes(section) && !code
+        : section === "profile" && student && !code ? "/education/profile" : ["colleges", "reports", "placement-credentials","all-students","recruitment-companies"].includes(section) && !code
           ? `/education/${section}`
           : `/education/${code}/${section}`;
   };
@@ -535,6 +537,8 @@ export function EducationWorkspace() {
               <GraduationCap size={17} /> All seven domains
             </button>
             {user?.role === "ROLE_COLLEGE_ADMIN" && <button onClick={()=>go("placement-credentials","")} aria-current={route.section==="placement-credentials"?"page":undefined}><FileCheck size={17}/> Placement credentials</button>}
+            {manager&&<button onClick={()=>go("recruitment-companies","")}><Building2 size={17}/> Recruitment companies</button>}
+            {root&&<button onClick={()=>go("all-students","")} aria-current={route.section==="all-students"?"page":undefined}><Users size={17}/> All college students</button>}
             {root && (
               <button
                 onClick={() => go("colleges", "")}
@@ -645,6 +649,7 @@ export function EducationWorkspace() {
               <RefreshCw size={15} /> Refresh college data
             </button>
           )}
+          {manager&&<button onClick={()=>go("recruitment-companies","")}>Recruitment companies</button>}
           {manager && (
             <button
               className="edu-report-launch"
@@ -870,7 +875,7 @@ export function EducationWorkspace() {
                 })}
               </div>
             </>
-          ) : route.section === "colleges" && root && !domain ? (
+          ) : route.section === "recruitment-companies"&&manager ? <CompanyRegistry admin={root} colleges={colleges}/> : route.section === "all-students"&&root ? <GlobalStudentDirectory colleges={colleges}/> : route.section === "colleges" && root && !domain ? (
             <CollegeManagement
               colleges={colleges}
               domains={catalog?.domains || []}

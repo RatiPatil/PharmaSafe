@@ -25,7 +25,9 @@ public class PlacementService {
   record Actor(long id,String role,Long college,Long company,Long student){}
   public record CompanyInput(@NotBlank @Size(max=180) String name,@NotNull @Size(max=500) String website,@NotNull @Size(max=3000) String description){}
   public record AccountInput(@NotBlank @Pattern(regexp="[A-Za-z][A-Za-z0-9._-]{3,63}") String username,@NotBlank @Size(max=128) String fullName,@NotBlank @Email @Size(max=254) String email,@NotBlank @Size(min=12,max=72) String password,@NotBlank String kind,@NotNull @Positive Long scopeId){}
-  public record JobInput(@NotBlank @Size(max=160) String title,@NotBlank String domain,@NotBlank @Pattern(regexp="FULL_TIME|INTERNSHIP") String employmentType,@NotBlank @Size(max=160) String location,@NotNull @Size(max=160) String compensation,@NotBlank @Size(max=5000) String description,@NotBlank @Size(max=3000) String requirements,@Min(1) @Max(10000) int vacancies,@NotNull Instant deadline,boolean allColleges,@NotNull @Size(max=100) Set<@Positive Long> collegeIds){}
+  public record JobInput(@NotBlank @Size(max=160) String title,@NotBlank String domain,@NotBlank @Pattern(regexp="FULL_TIME|INTERNSHIP") String employmentType,@NotBlank @Size(max=160) String location,@NotNull @Size(max=160) String compensation,@NotBlank @Size(max=5000) String description,@NotBlank @Size(max=3000) String requirements,@Min(1) @Max(10000) int vacancies,@NotNull Instant deadline,boolean allColleges,@NotNull @Size(max=100) Set<@Positive Long> collegeIds,@Positive Long companyId){
+    public JobInput(String title,String domain,String employmentType,String location,String compensation,String description,String requirements,int vacancies,Instant deadline,boolean allColleges,Set<Long> collegeIds){this(title,domain,employmentType,location,compensation,description,requirements,vacancies,deadline,allColleges,collegeIds,null);}
+  }
   public record CollegeJobInput(@NotNull @Positive Long companyId,@NotBlank @Size(max=160) String title,@NotBlank String domain,@NotBlank @Pattern(regexp="FULL_TIME|INTERNSHIP") String employmentType,@NotBlank @Size(max=160) String location,@NotNull @Size(max=160) String compensation,@NotBlank @Size(max=5000) String description,@NotBlank @Size(max=3000) String requirements,@Min(1) @Max(10000) int vacancies,@NotNull Instant deadline){}
   public record ApplyInput(boolean consent,boolean shareTraining,@NotNull @Size(max=2000) String statement){}
   private static final Set<String> DOMAINS=Set.of("ROLE_CASE_PROCESSOR","ROLE_MEDICAL_REVIEWER","ROLE_QUALITY_REVIEWER","ROLE_SAFETY_MANAGER","ROLE_REPORTING_SPECIALIST","ROLE_AUDITOR","ROLE_PV_ANALYST");
@@ -49,7 +51,7 @@ public class PlacementService {
   public Map<String,Object> overview(String name){
     var a=actor(name);var data=new LinkedHashMap<String,Object>();data.put("role",a.role);data.put("collegeId",a.college);data.put("companyId",a.company);
     data.put("colleges",a.role.equals("ROLE_ADMIN")||a.company!=null?rows("SELECT id,code,name FROM edu_colleges WHERE active ORDER BY name"):a.college==null?List.of():rows("SELECT id,code,name FROM edu_colleges WHERE id=?",a.college));
-    data.put("companies",a.role.equals("ROLE_ADMIN")?rows("SELECT id,name,website,description,status,college_owner_id FROM placement_companies ORDER BY id DESC LIMIT 100"):a.company!=null?rows("SELECT id,name,website,description,status,college_owner_id FROM placement_companies WHERE id=?",a.company):a.role.equals("ROLE_PLACEMENT_OFFICER")?rows("SELECT id,name,website,description,status,college_owner_id FROM placement_companies WHERE college_owner_id=? ORDER BY id DESC LIMIT 100",a.college):List.of());
+    data.put("companies",a.role.equals("ROLE_ADMIN")?rows("SELECT id,name,website,description,status,college_owner_id FROM placement_companies ORDER BY id DESC LIMIT 100"):a.company!=null?rows("SELECT id,name,website,description,status,college_owner_id FROM placement_companies WHERE id=?",a.company):a.role.equals("ROLE_PLACEMENT_OFFICER")?rows("SELECT id,name,website,description,status,college_owner_id FROM placement_companies WHERE college_owner_id=? OR EXISTS(SELECT 1 FROM placement_company_colleges cc WHERE cc.company_id=placement_companies.id AND cc.college_id=?) ORDER BY id DESC LIMIT 100",a.college,a.college):List.of());
     String base="SELECT j.id,j.company_id,j.college_owner_id,j.title,j.domain,j.employment_type,j.location,j.compensation,j.description,j.requirements,j.vacancies,j.deadline,j.status,c.name AS company_name FROM placement_jobs j JOIN placement_companies c ON c.id=j.company_id ";
     String scope=" WHERE j.status='OPEN' AND j.deadline>CURRENT_TIMESTAMP AND c.status='VERIFIED' AND (j.all_colleges OR EXISTS(SELECT 1 FROM placement_job_colleges x WHERE x.job_id=j.id AND x.college_id=?))";
     String tail=" ORDER BY j.id DESC LIMIT 100";
@@ -87,19 +89,26 @@ public class PlacementService {
     if(updated!=1)throw new IllegalStateException("Company is not verified");
     event(a,"COMPANY_SUSPENDED",id);
   }
-  @Transactional public long createCollegeCompany(String name,CompanyInput d){var a=actor(name);role(a,"ROLE_PLACEMENT_OFFICER");if(!d.website.isBlank()&&!d.website.matches("https://[^\\s]+"))throw new IllegalArgumentException("Use an HTTPS website");long id=scalar("INSERT INTO placement_companies(name,website,description,created_by,college_owner_id) VALUES(?,?,?,?,?) RETURNING id",d.name.trim(),d.website.trim(),d.description.trim(),a.id,a.college);event(a,"COLLEGE_COMPANY_CREATED",id);return id;}
+  @Transactional public long createCollegeCompany(String name,CompanyInput d){actor(name);throw new AccessDeniedException("Only Super Admin may register companies");}
   @Transactional public long createCollegeJob(String name,CollegeJobInput d){var a=actor(name);role(a,"ROLE_PLACEMENT_OFFICER");
     if(!DOMAINS.contains(d.domain)||!d.deadline.isAfter(Instant.now()))throw new IllegalArgumentException("Select a valid domain and future deadline");
-    one("SELECT id FROM placement_companies WHERE id=? AND college_owner_id=? AND status='VERIFIED'",d.companyId,a.college);
+    one("SELECT id FROM placement_companies WHERE id=? AND status='VERIFIED' AND (college_owner_id=? OR EXISTS(SELECT 1 FROM placement_company_colleges cc WHERE cc.company_id=placement_companies.id AND cc.college_id=?))",d.companyId,a.college,a.college);
     long id=scalar("INSERT INTO placement_jobs(company_id,created_by,title,domain,employment_type,location,compensation,description,requirements,vacancies,deadline,all_colleges,college_owner_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,FALSE,?) RETURNING id",d.companyId,a.id,d.title.trim(),d.domain,d.employmentType,d.location.trim(),d.compensation.trim(),d.description.trim(),d.requirements.trim(),d.vacancies,Timestamp.from(d.deadline),a.college);
     db.update("INSERT INTO placement_job_colleges(job_id,college_id) VALUES(?,?)",id,a.college);event(a,"COLLEGE_JOB_PUBLISHED",id);return id;
   }
   @Transactional public long createJob(String name,JobInput d){
-    var a=actor(name);role(a,"ROLE_RECRUITER");
+    var a=actor(name);boolean admin=a.role.equals("ROLE_ADMIN");if(!admin)role(a,"ROLE_RECRUITER");
+    Long company=admin?d.companyId:a.company;
+    if(company==null||!admin&&d.companyId!=null&&!company.equals(d.companyId))throw new AccessDeniedException("Choose your authorized company");
+    one("SELECT id FROM placement_companies WHERE id=? AND status='VERIFIED' AND college_owner_id IS NULL",company);
     if(!DOMAINS.contains(d.domain)||!d.deadline.isAfter(Instant.now())||d.allColleges&&!d.collegeIds.isEmpty()||!d.allColleges&&d.collegeIds.isEmpty())throw new IllegalArgumentException("Choose a domain, future deadline and valid college scope");
-    for(long college:d.collegeIds)one("SELECT id FROM edu_colleges WHERE id=? AND active",college);
-    long id=scalar("INSERT INTO placement_jobs(company_id,created_by,title,domain,employment_type,location,compensation,description,requirements,vacancies,deadline,all_colleges) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",a.company,a.id,d.title.trim(),d.domain,d.employmentType,d.location.trim(),d.compensation.trim(),d.description.trim(),d.requirements.trim(),d.vacancies,Timestamp.from(d.deadline),d.allColleges);
-    for(long college:d.collegeIds)db.update("INSERT INTO placement_job_colleges(job_id,college_id) VALUES(?,?)",id,college);event(a,"JOB_PUBLISHED",id);return id;
+    var assigned=rows("SELECT college_id FROM placement_company_colleges WHERE company_id=?",company).stream().map(r->id(r,"college_id")).collect(java.util.stream.Collectors.toSet());
+    Set<Long> colleges=d.allColleges&&!assigned.isEmpty()?assigned:d.collegeIds;
+    boolean all=d.allColleges&&assigned.isEmpty();
+    if(!assigned.isEmpty()&&!assigned.containsAll(colleges))throw new AccessDeniedException("College is outside the company assignment");
+    for(long college:colleges)one("SELECT id FROM edu_colleges WHERE id=? AND active",college);
+    long id=scalar("INSERT INTO placement_jobs(company_id,created_by,title,domain,employment_type,location,compensation,description,requirements,vacancies,deadline,all_colleges) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id",company,a.id,d.title.trim(),d.domain,d.employmentType,d.location.trim(),d.compensation.trim(),d.description.trim(),d.requirements.trim(),d.vacancies,Timestamp.from(d.deadline),all);
+    for(long college:colleges)db.update("INSERT INTO placement_job_colleges(job_id,college_id) VALUES(?,?)",id,college);event(a,"JOB_PUBLISHED",id);return id;
   }
   @Transactional public void closeJob(String name,long id){var a=actor(name);int updated;if(a.company!=null)updated=db.update("UPDATE placement_jobs SET status='CLOSED' WHERE id=? AND company_id=? AND college_owner_id IS NULL AND status='OPEN'",id,a.company);else{role(a,"ROLE_PLACEMENT_OFFICER");updated=db.update("UPDATE placement_jobs SET status='CLOSED' WHERE id=? AND college_owner_id=? AND status='OPEN'",id,a.college);}if(updated!=1)throw new AccessDeniedException("Job unavailable");event(a,"JOB_CLOSED",id);}
   @Transactional public long apply(String name,long job,ApplyInput d){var a=actor(name);role(a,"ROLE_STUDENT");if(!d.consent)throw new IllegalArgumentException("Explicit application consent required");
