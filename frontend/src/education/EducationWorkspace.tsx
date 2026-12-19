@@ -1,6 +1,6 @@
 import {CompanyRegistry} from "./CompanyRegistry";
 import {GlobalStudentDirectory} from "./GlobalStudentDirectory";
-import { PlacementCredentialIssuer } from "../placement/PlacementCredentialIssuer";
+
 import { useWorkspaceReads } from "../hooks/useWorkspaceReads";
 import { CareerCompletion, type CareerProfile } from "./StudentCareerProfile";
 import { AccountMenu, SidebarMode } from "../components/WorkspaceChrome";
@@ -536,7 +536,6 @@ export function EducationWorkspace() {
             >
               <GraduationCap size={17} /> All seven domains
             </button>
-            {user?.role === "ROLE_COLLEGE_ADMIN" && <button onClick={()=>go("placement-credentials","")} aria-current={route.section==="placement-credentials"?"page":undefined}><FileCheck size={17}/> Placement credentials</button>}
             {manager&&<button onClick={()=>go("recruitment-companies","")}><Building2 size={17}/> Recruitment companies</button>}
             {root&&<button onClick={()=>go("all-students","")} aria-current={route.section==="all-students"?"page":undefined}><Users size={17}/> All college students</button>}
             {root && (
@@ -658,8 +657,7 @@ export function EducationWorkspace() {
               {globalReports ? "All seven domains" : "Reports across domains"}
             </button>
           )}
-          {user?.role==="ROLE_COLLEGE_ADMIN" && <button className="ws-secondary" onClick={()=>go(route.section==="placement-credentials"?"home":"placement-credentials","")}><FileCheck size={16}/> {route.section==="placement-credentials"?"All seven domains":"Placement credentials"}</button>}
-          {(student || root) && <a className="ws-secondary" href={student?"#/careers":"#/placement"} onClick={e=>{if(!leave())e.preventDefault();else {dirtyRef.current=false;setDirty(false);}}}><GraduationCap size={16}/> Careers & placement</a>}
+          {(student || root) && <a className="ws-secondary" href={"#/placement"} onClick={e=>{if(!leave())e.preventDefault();else {dirtyRef.current=false;setDirty(false);}}}><GraduationCap size={16}/> Careers & placement</a>}
           <a
             className="ws-secondary"
             href="#/meetings"
@@ -733,7 +731,7 @@ export function EducationWorkspace() {
               <button onClick={reload}>Retry loading workspace</button>
             </section>
           ) : route.section === "placement-credentials" && user?.role==="ROLE_COLLEGE_ADMIN" ? (
-            <PlacementCredentialIssuer/>
+            <section className="ws-card"><h2>Shared student access</h2><p>Students use their academic username and password in Careers.</p></section>
           ) : route.section === "home" ? (
             <>
               {!selectionScreen && (

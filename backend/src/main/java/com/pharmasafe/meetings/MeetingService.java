@@ -559,7 +559,7 @@ public class MeetingService {
     out.put("meetingType", m.meetingType);
     out.put("provider", m.provider);
     out.put("externalUrl",m.externalUrl);
-    out.put("collegeIds",m.targetCollegeIds);
+    out.put("collegeIds",new ArrayList<>(m.targetCollegeIds));
     out.put("status", state(m));
     out.put("createdAt", m.createdAt);
     out.put("updatedAt", m.updatedAt);

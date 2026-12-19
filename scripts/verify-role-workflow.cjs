@@ -56,7 +56,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   for(const [name,href] of [['User Login','#/login'],['College Administration Login','#/login/college-administration'],['Student registration','#/students/register'],['Careers & placement','#/careers']])if(await homeNav.getByRole('link',{name,exact:true}).getAttribute('href')!==href)throw Error('Incorrect home navigation: '+name);
   await homeNav.getByRole('link',{name:'Careers & placement',exact:true}).click();
   await publicPage.getByRole('heading',{name:'Student sign in',exact:true}).waitFor();
-  await publicPage.getByLabel('College-issued placement ID').waitFor();
+  await publicPage.getByLabel('Student ID, username or email').waitFor();
   await publicPage.getByRole('button',{name:/College Placement Officer/}).click();
   await publicPage.getByRole('heading',{name:'College Placement Officer sign in',exact:true}).waitFor();
   await publicPage.getByRole('button',{name:/Company Recruiter/}).click();

@@ -26,10 +26,9 @@ public class CurrentAccountFilter extends OncePerRequestFilter {
             var current = users.findByUsername(auth.getName());
             Object version = session.getAttribute("PHARMASAFE_AUTH_VERSION");
             boolean careers=auth.getAuthorities().stream().anyMatch(a->a.getAuthority().equals(com.pharmasafe.placement.PlacementCredentials.AUTHORITY));
-            Object placementRevision=session.getAttribute("PHARMASAFE_PLACEMENT_REVISION");
             boolean valid = current.isPresent() && current.get().isEnabled() && current.get().isApproved()
                     && (!AuthenticationService.ACCOUNT_LOCKOUT_ENABLED || !current.get().isLocked())
-                    && (careers ? "ROLE_STUDENT".equals(current.get().getRole()) && placementRevision instanceof Number && placement.sessionValid(current.get().getId(),((Number)placementRevision).longValue()) : auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals(current.get().getRole())))
+                    && (!careers && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals(current.get().getRole())))
                     && version instanceof Number && ((Number) version).longValue() == current.get().getAuthVersion();
             if (!valid) {
                 session.invalidate();

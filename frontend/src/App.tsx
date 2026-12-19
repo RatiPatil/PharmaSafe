@@ -49,7 +49,7 @@ const AppContent:React.FC=()=>{
  const userPortal=route.split("?")[0]==="#/login";
  if(route==="#/home"&&isAuthenticated)return <PublicAccess/>;
  if(isAuthenticated&&((collegePortal&&user?.role!=="ROLE_COLLEGE_ADMIN")||(userPortal&&(placementRole||user?.role==="ROLE_COLLEGE_ADMIN"))||(route.startsWith("#/careers")&&!placementRole&&user?.role!=="ROLE_STUDENT")))return <AccountSwitch/>;
- if((route.startsWith("#/careers")||route.startsWith("#/placement")&&(!isAuthenticated||user?.role==="ROLE_STUDENT"))&&!placementRole)return <WorkspaceLoadBoundary resetKey={resetKey}><Suspense fallback={<main role="status">Opening Careers…</main>}><CareersPortal/></Suspense></WorkspaceLoadBoundary>;
+ if((route.startsWith("#/careers")||route.startsWith("#/placement"))&&!isAuthenticated)return <WorkspaceLoadBoundary resetKey={resetKey}><Suspense fallback={<main role="status">Opening Careers…</main>}><CareersPortal/></Suspense></WorkspaceLoadBoundary>;
  const education=['ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')||(user?.role==='ROLE_ADMIN'&&route.startsWith('#/education'));
  if(route.split('?')[0]==='#/students/register')return <WorkspaceLoadBoundary resetKey={resetKey}><Suspense fallback={<main><p role="status">Opening student registration…</p></main>}><StudentRegistration/></Suspense></WorkspaceLoadBoundary>;
  const medical=user?.role==='ROLE_MEDICAL_TEAM_LEAD'||((user?.role==='ROLE_ADMIN'||(user?.role==='ROLE_SCOPED_ADMIN'&&user.managedRole==='ROLE_MEDICAL_REVIEWER'))&&route.startsWith('#/medical-teams'))||(!route.startsWith('#/workspace')&&!!user?.medicalTeamId);
@@ -57,7 +57,7 @@ const AppContent:React.FC=()=>{
  // Render immediately while session restoration runs in the background. Protected
  // content is still rendered only after the server verifies the current account.
  const employeeRegistration=['#/access/ROLE_CASE_PROCESSOR/register','#/access/ROLE_MEDICAL_REVIEWER/register'].includes(route.split('?')[0]);
- return isAuthenticated&&!employeeRegistration?<WorkspaceLoadBoundary resetKey={resetKey}><Suspense fallback={<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB]"><p role="status" className="text-sm text-[#52657A]">Opening your workspace…</p></main>}>{((route.startsWith("#/placement")&&user?.role==="ROLE_ADMIN")||placementRole)?<PlacementWorkspace/>:route.startsWith('#/meetings')&&['ROLE_ADMIN','ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')?<MeetingWorkspace/>:education?<EducationWorkspace/>:medical?<MedicalTeamWorkspace/>:processing?<ProcessingTeamWorkspace/>:<RoleWorkspace/>}</Suspense></WorkspaceLoadBoundary>:<PublicAccess/>;
+ return isAuthenticated&&!employeeRegistration?<WorkspaceLoadBoundary resetKey={resetKey}><Suspense fallback={<main className="min-h-screen flex items-center justify-center bg-[#F4F7FB]"><p role="status" className="text-sm text-[#52657A]">Opening your workspace…</p></main>}>{(((route.startsWith("#/placement")||route.startsWith("#/careers"))&&["ROLE_ADMIN","ROLE_STUDENT"].includes(user?.role||""))||placementRole)?<PlacementWorkspace/>:route.startsWith('#/meetings')&&['ROLE_ADMIN','ROLE_DOMAIN_ADMIN','ROLE_COLLEGE_ADMIN','ROLE_STUDENT'].includes(user?.role||'')?<MeetingWorkspace/>:education?<EducationWorkspace/>:medical?<MedicalTeamWorkspace/>:processing?<ProcessingTeamWorkspace/>:<RoleWorkspace/>}</Suspense></WorkspaceLoadBoundary>:<PublicAccess/>;
 };
 export const App:React.FC=()=> <AuthProvider><ValidatedFields/><AppContent/></AuthProvider>;
 export default App;

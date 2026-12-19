@@ -20,7 +20,7 @@ it("does not offer company or grant administration to a college officer",async()
  m.role="ROLE_PLACEMENT_OFFICER";render(<PlacementWorkspace/>);await screen.findByText("Recent opportunities");expect(screen.queryByRole("button",{name:"Companies"})).not.toBeInTheDocument();expect(screen.queryByRole("button",{name:"Placement accounts"})).not.toBeInTheDocument();
 });
 it("opens a new placement student's onboarding and saves through the placement-only profile API",async()=>{
- m.role="ROLE_PLACEMENT_STUDENT";window.history.replaceState(null,"","/#/placement/overview");
+ m.role="ROLE_STUDENT";window.history.replaceState(null,"","/#/placement/overview");
  const profile={fullName:"Student One",studentCode:"COL-1",collegeName:"College One",careerProfile:{revision:0,completionPercent:0}};
  m.api.mockImplementation(async(path,method)=>path==="/api/placement/profile"?method==="PUT"?{...profile,careerProfile:{revision:1,phone:"9876543210",completionPercent:8}}:profile:base);
  render(<PlacementWorkspace/>);await screen.findByText("Step 1 of 5 · Contact & location");

@@ -154,14 +154,14 @@ class EducationWorkflowTest {
     register("career.placement",college,Set.of("ROLE_CASE_PROCESSOR"));
     register("career.placement.other",college,Set.of("ROLE_CASE_PROCESSOR"));
     String endpoint="/api/placement/profile";
-    mvc.perform(get(endpoint).with(as("career.placement"))).andExpect(status().isForbidden());
+    mvc.perform(get(endpoint).with(as("career.placement"))).andExpect(status().isOk());
     mvc.perform(get(endpoint).with(as("college.alpha"))).andExpect(status().isForbidden());
     var draft=careerDraft(0);draft.put("city","Pune");draft.put("qualification","B_PHARM");
-    mvc.perform(put(endpoint).with(user("career.placement").roles("PLACEMENT_STUDENT")).with(csrf()).contentType("application/json").content(body(draft))).andExpect(status().isOk()).andExpect(jsonPath("$.careerProfile.city").value("Pune"));
-    mvc.perform(get(endpoint).with(user("career.placement").roles("PLACEMENT_STUDENT"))).andExpect(status().isOk()).andExpect(jsonPath("$.careerProfile.revision").value(1));
+    mvc.perform(put(endpoint).with(as("career.placement")).with(csrf()).contentType("application/json").content(body(draft))).andExpect(status().isOk()).andExpect(jsonPath("$.careerProfile.city").value("Pune"));
+    mvc.perform(get(endpoint).with(as("career.placement"))).andExpect(status().isOk()).andExpect(jsonPath("$.careerProfile.revision").value(1));
     assertEquals("Pune",read("career.placement","/api/education/profile",200).path("careerProfile").path("city").asText());
     assertEquals("",read("career.placement.other","/api/education/profile",200).path("careerProfile").path("city").asText());
-    mvc.perform(get("/api/education/profile").with(user("career.placement").roles("PLACEMENT_STUDENT"))).andExpect(status().isForbidden());
+    mvc.perform(get("/api/education/profile").with(as("career.placement"))).andExpect(status().isOk());
   }
 
   @Test
@@ -1067,6 +1067,8 @@ class EducationWorkflowTest {
   void commonLoginUsesActualAuthorityAndRevokedCollegeAdminCannotContinue() throws Exception {
     var student = register("student.login", college, Set.of("ROLE_PV_ANALYST"));
     send(null, "/api/auth/login", Map.of("username", "student.login", "password", PW), 200);
+    assertEquals("ROLE_STUDENT",send(null,"/api/auth/login",Map.of("username","student.login","password",PW,"loginPortal","PLACEMENT_STUDENT"),200).path("user").path("role").asText());
+    send(null,"/api/auth/login",Map.of("username",admin,"password",PW,"loginPortal","PLACEMENT_STUDENT"),403);
     var code = student.path("studentCode").asText();
     assertEquals(
         "ROLE_STUDENT",

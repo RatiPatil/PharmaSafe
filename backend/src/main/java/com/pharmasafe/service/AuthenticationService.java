@@ -40,7 +40,6 @@ public class AuthenticationService {
     private static final String DUMMY_HASH = "$2a$10$7EqJtq98hPqEX7fNZaFWoO.6VupF1Hk/uYt1l585e1p9/5k6X.fS2";
 
     @org.springframework.beans.factory.annotation.Autowired(required=false) private com.pharmasafe.placement.PlacementAccess placementAccess;
-    @org.springframework.beans.factory.annotation.Autowired(required=false) private com.pharmasafe.placement.PlacementCredentials placementCredentials;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
@@ -71,19 +70,6 @@ public class AuthenticationService {
             throw new BadCredentialsException("Invalid username or password");
         }
 
-        if("PLACEMENT_STUDENT".equals(request.getLoginPortal())){
-            if(placementCredentials==null||request.getApplicationRole()!=null||request.getLoginMode()!=null)throw new BadCredentialsException("Invalid placement login");
-            var login=placementCredentials.authenticate(request.getUsername(),request.getPassword(),clientIp);
-            var user=login.user();
-            var auth=new UsernamePasswordAuthenticationToken(user.getUsername(),null,java.util.List.of(new SimpleGrantedAuthority(com.pharmasafe.placement.PlacementCredentials.AUTHORITY)));
-            var context=SecurityContextHolder.createEmptyContext();context.setAuthentication(auth);SecurityContextHolder.setContext(context);
-            httpRequest.getSession(true);httpRequest.changeSessionId();
-            httpRequest.getSession().setAttribute("PHARMASAFE_AUTH_VERSION",user.getAuthVersion());
-            httpRequest.getSession().setAttribute("PHARMASAFE_PLACEMENT_REVISION",login.revision());
-            securityContextRepository.saveContext(context,httpRequest,httpResponse);
-            auditService.logEvent("PLACEMENT_LOGIN_SUCCESS",user.getUsername(),clientIp,userAgent,"SUCCESS","Placement credential login");
-            var dto=response(user);dto.setRole(com.pharmasafe.placement.PlacementCredentials.AUTHORITY);return dto;
-        }
         String normalizedUsername = request.getUsername().trim().toLowerCase();
 
         // Row-level lock (SELECT ... FOR UPDATE) to serialize concurrent login attempts
@@ -155,6 +141,7 @@ public class AuthenticationService {
             boolean college="ROLE_COLLEGE_ADMIN".equals(user.getRole());
             boolean matchesPortal=switch(request.getLoginPortal()){
               case "COLLEGE_ADMIN" -> college;
+              case "PLACEMENT_STUDENT" -> "ROLE_STUDENT".equals(user.getRole());
               case "PLACEMENT_OFFICER" -> "ROLE_PLACEMENT_OFFICER".equals(user.getRole());
               case "PLACEMENT_RECRUITER" -> "ROLE_RECRUITER".equals(user.getRole());
               case "USER" -> !college && !java.util.Set.of("ROLE_PLACEMENT_OFFICER","ROLE_RECRUITER").contains(user.getRole());
